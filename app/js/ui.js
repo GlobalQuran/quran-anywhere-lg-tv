@@ -1,0 +1,358 @@
+/* Global Quran for LG TV: the screens (Home, Surahs, Listen, Settings, sign-in), the remote (d-pad focus) and the theme. */
+(function () {
+  "use strict";
+  var GQ = window.GQ, S = GQ.Store, A = GQ.Account, P = GQ.Player, pad3 = GQ.pad3;
+  function $(id) { return document.getElementById(id); }
+  var tv = $("tv"), rail = $("rail"), page = $("page"), listenEl = $("listen"), modal = $("modal"), toastEl = $("toast");
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined && html !== null) e.innerHTML = html; return e; }
+  function foc(e, act, onfocus) { e.className += " f"; e.__act = act; e.__focus = onfocus; return e; }
+  function qa(root, sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
+
+  var IC = {
+    home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+    play: '<svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" style="fill:currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M17 5v14L7 12z"/><rect x="5" y="5" width="2.4" height="14"/></svg>',
+    next: '<svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M7 5v14l10-7z"/><rect x="16.6" y="5" width="2.4" height="14"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
+  };
+
+  // ---------- scale the 1920 x 1080 canvas to the screen
+  function fit() {
+    var w = window.innerWidth || 1920, h = window.innerHeight || 1080, k = Math.min(w / 1920, h / 1080);
+    tv.style.transform = "translate(" + Math.round((w - 1920 * k) / 2) + "px," + Math.round((h - 1080 * k) / 2) + "px) scale(" + k + ")";
+    scale = k;
+  }
+  var scale = 1;
+  window.addEventListener("resize", fit); fit();
+
+  // ---------- theme
+  function applyTheme() {
+    var night = S.nightNow();
+    tv.className = "tv " + (night ? "night" : "day") + (S.screen === "listen" ? " in-listen" : "");
+  }
+  setInterval(function () { if (S.theme === "auto") { applyTheme(); if (S.screen === "listen") renderVerse(); } }, 60000);
+
+  // ---------- focus
+  var focusEl = null;
+  function visible(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+  function scope() { return modal.classList.contains("on") ? [modal] : S.screen === "listen" ? [$("lbar")] : [rail, page]; }
+  function cands() { var out = []; scope().forEach(function (r) { qa(r, ".f").forEach(function (e) { if (visible(e)) out.push(e); }); }); return out; }
+  function ensureVisible(e) {
+    var box = e.parentNode; while (box && box !== document.body && !(box.className && /\bsc\b/.test(box.className))) box = box.parentNode;
+    if (!box || box === document.body) return;
+    var r = e.getBoundingClientRect(), b = box.getBoundingClientRect(), m = 90 * scale;
+    if (r.top < b.top + m) box.scrollTop -= (b.top + m - r.top) / scale;
+    else if (r.bottom > b.bottom - m) box.scrollTop += (r.bottom - (b.bottom - m)) / scale;
+  }
+  function setFocus(e, noScroll) {
+    if (!e) return;
+    if (focusEl && focusEl !== e) focusEl.className = focusEl.className.replace(/\s*\bfocus\b/g, "");
+    focusEl = e; if (!/\bfocus\b/.test(e.className)) e.className += " focus";
+    if (!noScroll) ensureVisible(e);
+    if (e.__focus) e.__focus(e);
+  }
+  function focusFirst() { var c = cands(); var first = null; for (var i = 0; i < c.length; i++) if (/\bfirst\b/.test(c[i].className)) { first = c[i]; break; } setFocus(first || (S.screen === "listen" ? $("lplay") : null) || c.filter(function (x) { return page.contains(x) || modal.contains(x); })[0] || c[0]); }
+  function move(dir) {
+    var cur = focusEl; if (!cur || !document.body.contains(cur) || !visible(cur)) { focusFirst(); return; }
+    var all = cands();
+    if (dir === "right" && rail.contains(cur)) { var pf = all.filter(function (x) { return page.contains(x); }); var fi = pf.filter(function (x) { return /\bfirst\b/.test(x.className); })[0] || pf[0]; if (fi) setFocus(fi); return; }
+    // the rail is a column of its own: up and down stay in it (or in the page), and left from the page lands on the rail's current item
+    var inRail = rail.contains(cur);
+    if (dir === "up" || dir === "down") all = all.filter(function (x) { return rail.contains(x) === inRail; });
+    if (dir === "left" && !inRail && S.screen !== "listen" && !modal.classList.contains("on")) {
+      var strict = false, rr0 = cur.getBoundingClientRect();
+      all.forEach(function (x) { if (!rail.contains(x) && x !== cur) { var q0 = x.getBoundingClientRect(); if (q0.right <= rr0.left + 3 && Math.min(rr0.bottom, q0.bottom) - Math.max(rr0.top, q0.top) > 0.3 * Math.min(rr0.height, q0.height)) strict = true; } });
+      if (!strict) { var cr = qa(rail, ".f.cur")[0] || qa(rail, ".f")[0]; if (cr) setFocus(cr); return; }
+    }
+    var r = cur.getBoundingClientRect(), best = null, bs = 1e12, pass;
+    for (pass = 0; pass < 2 && !best; pass++) {
+      all.forEach(function (c) {
+        if (c === cur) return;
+        var q = c.getBoundingClientRect(), dx = (q.left + q.width / 2) - (r.left + r.width / 2), dy = (q.top + q.height / 2) - (r.top + r.height / 2), prim, perp;
+        if (dir === "right") { if (dx < 3) return; prim = dx; perp = Math.abs(dy); }
+        else if (dir === "left") { if (dx > -3) return; prim = -dx; perp = Math.abs(dy); }
+        else if (dir === "down") { if (dy < 3) return; prim = dy; perp = Math.abs(dx); }
+        else { if (dy > -3) return; prim = -dy; perp = Math.abs(dx); }
+        if ((dir === "left" || dir === "right") && pass === 0) { var ov = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (ov < 0.3 * Math.min(r.height, q.height)) return; }
+        var s = prim + perp * (dir === "up" || dir === "down" ? 2.5 : 1.2);
+        if (s < bs) { bs = s; best = c; }
+      });
+    }
+    if (best) setFocus(best);
+  }
+  function activate() { if (focusEl && focusEl.__act) focusEl.__act(focusEl); }
+  function restoreFocus(idx) { var c = cands(); if (!c.length) return; setFocus(c[Math.max(0, Math.min(c.length - 1, idx))], true); }
+  function focusIndex() { var c = cands(); return focusEl ? Math.max(0, c.indexOf(focusEl)) : 0; }
+
+  // ---------- rail
+  var NAV = [{ k: "home", ic: IC.home }, { k: "surahs", ic: IC.list }, { k: "settings", ic: IC.gear }];
+  function renderRail() {
+    rail.innerHTML = '<img src="img/icon.png" alt="">';
+    NAV.forEach(function (n) {
+      var e = mk("div", "it" + (S.screen === n.k ? " cur" : ""), n.ic); e.setAttribute("aria-label", n.k);
+      rail.appendChild(foc(e, function () { navigate(n.k); })); e.__nav = n.k;
+    });
+  }
+  function navigate(k) { S.setScreen(k); }
+
+  // ---------- Home
+  var POPULAR = [1, 36, 55, 67, 18, 2, 112, 114];
+  function surahCard(n, onfocus) {
+    var m = GQ.surah(n), e = mk("div", "card", '<div class="n">' + n + '</div><div class="nm sn">' + pad3(n) + '</div><div class="en">' + esc(m.en) + " · " + esc(m.me) + "</div>");
+    return foc(e, function () { S.listen(n); }, onfocus);
+  }
+  function renderHome() {
+    page.innerHTML = ""; var sc = mk("div", "scroll sc"), inner = mk("div", "inner"); sc.appendChild(inner); page.appendChild(sc);
+    var m = S.meta(), started = S.started;
+    var hero = mk("div", "hero");
+    hero.appendChild(mk("div", "small", started ? "Continue listening" : "Welcome"));
+    hero.appendChild(mk("div", "name sn", pad3(S.s)));
+    hero.appendChild(mk("div", "ref", started ? esc(m.en) + " · " + esc(m.me) + " · verse " + S.a + " of " + m.c : "Listen to the Quran, verse by verse, with its translation"));
+    var b1 = foc(mk("div", "btn gold first", IC.play + (started ? "Resume " + S.s + ":" + S.a : "Start listening")), function () { S.resume(); });
+    hero.appendChild(b1);
+    if (started && S.a > 1) hero.appendChild(foc(mk("div", "btn", "Start " + esc(m.en) + " from verse 1"), function () { S.listen(S.s, 1); }));
+    inner.appendChild(hero);
+    inner.appendChild(mk("div", "h2", "Popular surahs"));
+    var row = mk("div", "row"); POPULAR.forEach(function (n) { row.appendChild(surahCard(n)); }); inner.appendChild(row);
+    inner.appendChild(mk("div", "h2", "All 114 surahs"));
+    var all = mk("div", "row"); for (var n = 1; n <= 114; n++) all.appendChild(surahCard(n)); inner.appendChild(all);
+  }
+
+  // ---------- Surahs
+  var filter = "all";
+  function renderSurahs() {
+    page.innerHTML = "";
+    var left = mk("div", "scroll sc"); left.style.cssText = "right:auto;width:1160px;padding:60px 20px 80px 80px";
+    var inner = mk("div", "inner"); left.appendChild(inner);
+    inner.appendChild(mk("div", "h1", "Surahs"));
+    var chips = mk("div", "chips");
+    [["all", "All"], ["M", "Meccan"], ["D", "Medinan"], ["juz", "By juz"]].forEach(function (c) {
+      var e = mk("div", "chip" + (filter === c[0] ? " on" : ""), c[1]); chips.appendChild(foc(e, function () { filter = c[0]; renderSurahs(); focusChip(c[0]); }));
+    });
+    inner.appendChild(chips);
+    var right = mk("div", ""); right.style.cssText = "position:absolute;left:1180px;top:60px;width:590px"; right.id = "spanel";
+    var list = GQ.surahs.filter(function (s) { return filter === "all" || filter === "juz" || s.t === filter; });
+    if (filter === "juz") list = list.slice().sort(function (a, b) { return a.j - b.j || a.n - b.n; });
+    var grid = mk("div", "row sgrid"), curJ = 0;
+    list.forEach(function (s, i) {
+      if (filter === "juz" && s.j !== curJ) { curJ = s.j; if (grid.childNodes.length) { inner.appendChild(grid); grid = mk("div", "row sgrid"); } inner.appendChild(mk("div", "lang", "Juz " + s.j)); }
+      var c = surahCard(s.n, function () { panel(s.n); }); if (i === 0) c.className += " first"; grid.appendChild(c);
+    });
+    inner.appendChild(grid);
+    page.appendChild(left); page.appendChild(right);
+    panel(list.length ? list[0].n : S.s);
+  }
+  function focusChip(k) { var c = qa(page, ".chip"); var idx = ["all", "M", "D", "juz"].indexOf(k); if (c[idx]) setFocus(c[idx]); }
+  function panel(n) {
+    var host = $("spanel"); if (!host) return; var m = GQ.surah(n);
+    host.innerHTML = "";
+    var p = mk("div", "panel");
+    p.appendChild(mk("div", "name sn", pad3(n)));
+    p.appendChild(mk("div", "en", esc(m.en))); p.appendChild(mk("div", "me", esc(m.me)));
+    p.appendChild(mk("div", "facts", '<div class="fact"><b>' + m.c + "</b><span>Verses</span></div>" + '<div class="fact"><b>' + m.j + "</b><span>Juz</span></div>" + '<div class="fact"><b>' + (m.t === "D" ? "Medinan" : "Meccan") + "</b><span>Place</span></div>"));
+    p.appendChild(foc(mk("div", "btn gold", IC.play + (n === S.s && S.started ? "Listen from verse " + S.a : "Listen from verse 1")), function () { S.listen(n); }));
+    p.appendChild(foc(mk("div", "btn", "Choose a verse"), function () { openPicker(n); }));
+    host.appendChild(p);
+  }
+
+  // ---------- verse picker (modal)
+  var modalReturn = null;
+  function openPicker(n) {
+    var m = GQ.surah(n); modalReturn = focusEl; modal.innerHTML = ""; modal.className = "modal on";
+    var box = mk("div", "mbox"); box.appendChild(mk("div", "h1", "Choose a verse · " + esc(m.en)));
+    var g = mk("div", "vgrid sc"), row = mk("div", "row");
+    for (var v = 1; v <= m.c; v++) (function (v) { var e = mk("div", "vnum" + (n === S.s && v === S.a ? " cur" : ""), String(v)); row.appendChild(foc(e, function () { closeModal(); S.listen(n, v); })); })(v);
+    g.appendChild(row); box.appendChild(g); modal.appendChild(box);
+    var want = qa(modal, ".vnum")[(n === S.s ? S.a : 1) - 1]; setFocus(want || qa(modal, ".f")[0]);
+    g.scrollTop = Math.max(0, (want ? want.offsetTop : 0) - 200);
+  }
+  function closeModal() { modal.className = "modal"; modal.innerHTML = ""; if (modalReturn && document.body.contains(modalReturn)) setFocus(modalReturn, true); else focusFirst(); modalReturn = null; }
+
+  // ---------- Settings
+  var cats = ["Arabic text", "Translation", "Reciter", "Translation voice", "Look", "Account"], cat = 0, confirmDelete = false;
+  function onOff(v) { return v ? "On" : "Off"; }
+  var BGN = { "2": "Ripples", "3": "Night sky", "4": "Aurora" }, THN = { night: "Night", day: "Day", auto: "Match the TV" };
+  function cycle(list, cur) { return list[(list.indexOf(cur) + 1) % list.length]; }
+
+  function renderSettings(keepIdx) {
+    page.innerHTML = "";
+    var c = mk("div", "cats"); c.style.cssText = "position:absolute;left:80px;top:60px";
+    c.appendChild(mk("div", "h1", "Settings")); c.lastChild.style.marginBottom = "30px";
+    cats.forEach(function (t, i) { var e = mk("div", "cat" + (i === cat ? " on" : ""), esc(t)); c.appendChild(foc(e, function () { focusOpts(); }, function () { if (cat !== i) { cat = i; confirmDelete = false; renderOpts(); markCats(); } })); });
+    page.appendChild(c);
+    var o = mk("div", "opts sc"); o.id = "opts"; o.style.cssText = "position:absolute;left:640px;right:0;top:0;bottom:0;overflow:hidden;padding:60px 80px 80px 0"; page.appendChild(o);
+    renderOpts();
+  }
+  function markCats() { qa(page, ".cat").forEach(function (e, i) { e.className = e.className.replace(/\s*\bon\b/, "") + (i === cat ? " on" : ""); }); }
+  function focusOpts() { var f = qa($("opts"), ".f")[0]; if (f) setFocus(f); }
+  function row(t, v, act, o) {
+    o = o || {}; var e = mk("div", "opt" + (o.danger ? " danger" : ""), (o.mark !== undefined ? '<div class="mark">' + (o.mark ? "✓" : "") + "</div>" : "") + '<div class="t">' + esc(t) + (o.sub ? "<small>" + esc(o.sub) + "</small>" : "") + "</div>" + (v ? '<div class="v">' + esc(v) + "</div>" : ""));
+    return foc(e, act);
+  }
+  function keepRender(fn) { var i = focusIndex(), top = $("opts") ? $("opts").scrollTop : 0; fn(); var o = $("opts"); if (o) o.scrollTop = top; restoreFocus(i); }
+  function renderOpts() {
+    var o = $("opts"); if (!o) return; o.innerHTML = ""; var inner = mk("div", "inner"); o.appendChild(inner);
+    function add(e) { inner.appendChild(e); }
+    function head(t) { add(mk("div", "lang", esc(t))); }
+    function note(t) { add(mk("div", "note", esc(t))); }
+    var rerender = function () { keepRender(renderOpts); };
+    if (cat === 0) {
+      add(row("Arabic font", S.font === "mushaf" ? "Madani Mushaf" : "Amiri Quran", function () { S.pickFont(S.font === "mushaf" ? "amiri" : "mushaf"); rerender(); }, { sub: "The Madani Mushaf is the printed page's own lettering" }));
+      add(row("Tajweed colours", onOff(S.tajweed), function () { S.pickTajweed(!S.tajweed); rerender(); }));
+      add(row("Transliteration", onOff(S.translit), function () { S.pickTranslit(!S.translit); rerender(); }));
+      if (S.font === "mushaf" && S.tajweed && S.content && S.content.arab.mode === "tj") note("This TV draws colour fonts in one colour, so the Arabic is shown in Amiri Quran with the tajweed colours.");
+    } else if (cat === 1) {
+      add(row("No translation", "", function () { S.pickTranslation(""); rerender(); }, { mark: !S.tr }));
+      if (!S.trs.length) add(mk("div", "loading", S.listsLoaded ? "No translations could be loaded." : "Loading translations…"));
+      var lang = null; S.trs.forEach(function (t) { if (t.lang !== lang) { lang = t.lang; head(lang || "other"); } add(row(t.name, "", function () { S.pickTranslation(t.id); rerender(); }, { mark: S.tr === t.id })); });
+    } else if (cat === 2) {
+      note("One voice always stays on: with the reciter Off, the translation voice is heard on its own.");
+      add(row("Off", "", function () { S.pickReciter(""); rerender(); }, { mark: !S.reciter }));
+      if (!S.recs.length) add(mk("div", "loading", S.listsLoaded ? "No reciters could be loaded." : "Loading reciters…"));
+      S.recs.forEach(function (r) { add(row(r.name, "", function () { S.pickReciter(r.id); rerender(); }, { mark: S.reciter === r.id })); });
+    } else if (cat === 3) {
+      add(row("Off", "", function () { S.pickTrRec(""); rerender(); }, { mark: !S.trRec }));
+      add(row("Auto", "", function () { S.pickTrRec("auto"); rerender(); }, { mark: S.trRec === "auto", sub: S.trRec === "auto" ? S.recName("auto") : "The voice that matches the translation's language" }));
+      var l2 = null; S.trRecs.forEach(function (r) { if (r.lang !== l2) { l2 = r.lang; head(l2 || "other"); } add(row(r.name, "", function () { S.pickTrRec(r.id); rerender(); }, { mark: S.trRec === r.id })); });
+    } else if (cat === 4) {
+      add(row("Theme", THN[S.theme], function () { S.pickTheme(cycle(["night", "day", "auto"], S.theme)); applyTheme(); rerender(); }));
+      add(row("Listen background", BGN[S.bg], function () { S.pickBackground(cycle(["2", "3", "4"], S.bg)); rerender(); }));
+    } else {
+      renderAccount(inner, add, head, note);
+    }
+  }
+  function renderAccount(inner, add, head, note) {
+    var f = A.flow;
+    if (A.signedIn) {
+      note("Signed in" + (A.email ? " as " + A.email : "") + ". Your settings and your place follow you to your other devices.");
+      add(row("Sign out", "", function () { A.signOut(); S.say("Signed out"); }));
+      if (!confirmDelete) add(row("Delete account", "", function () { confirmDelete = true; keepRender(renderOpts); }, { danger: true, sub: "Removes your account, place and synced settings from our servers" }));
+      else {
+        note("This removes your account and everything saved with it. It cannot be undone.");
+        add(row("Yes, delete my account", "", function () { A.deleteAccount().then(function (ok) { confirmDelete = false; S.say(ok ? "Account deleted" : "Could not delete the account"); renderOpts(); }); }, { danger: true }));
+        add(row("Keep my account", "", function () { confirmDelete = false; keepRender(renderOpts); }));
+      }
+      return;
+    }
+    if (f.k === "waiting") {
+      add(mk("div", "steps", "On a phone or computer where you are signed in, open <b>" + esc(f.uri) + "</b> and type:"));
+      add(mk("div", "code", esc(f.code)));
+      add(row("Cancel", "", function () { A.cancelSignIn(); }));
+      return;
+    }
+    note("Signing in is optional: everything works without it. Sign in to keep your settings and place in step with your other devices.");
+    if (f.k === "starting") add(mk("div", "loading", "Getting a code…"));
+    else {
+      if (f.k === "expired") note("That code ran out. Try again.");
+      if (f.k === "failed") note("Could not reach the sign-in service. Check the connection and try again.");
+      if (f.k === "unavailable") note("Sign-in is not available yet for this TV.");
+      add(row("Sign in with a code", "", function () { A.startSignIn(); }));
+    }
+  }
+
+  // ---------- Listen
+  var barTimer = 0, barHidden = false;
+  function buildListen() {
+    listenEl.innerHTML = '<div class="lstage" id="lstage"></div><div class="lbar" id="lbar"><div class="prog"><i id="lprog"></i></div><div class="ctl" id="lctl"></div></div>';
+    var ctl = $("lctl");
+    function btn(id, ic, cls, act, label) { var e = mk("div", "cbtn" + (cls ? " " + cls : ""), ic); e.id = id; e.setAttribute("aria-label", label); ctl.appendChild(foc(e, act)); }
+    btn("lback", IC.back, "", function () { S.closeListen(); }, "Back to Home");
+    btn("lprev", IC.prev, "", function () { S.step(-1); }, "Previous verse");
+    btn("lplay", IC.play, "big", function () { S.toggle(); }, "Play or pause");
+    btn("lnext", IC.next, "", function () { S.step(1); }, "Next verse");
+  }
+  function showBar() { var b = $("lbar"); barHidden = false; b.className = "lbar"; clearTimeout(barTimer); barTimer = setTimeout(function () { if (S.screen === "listen" && !modal.classList.contains("on")) { barHidden = true; b.className = "lbar hide"; } }, 5000); }
+  function renderVerse() {
+    var st = $("lstage"); if (!st) return; var c = S.content, night = S.nightNow();
+    st.className = "lstage" + (S.shown ? "" : " fade");
+    if (!c) { st.innerHTML = '<div class="verseless">' + (S.verseFailed ? "Couldn't load this verse. Check the connection." : "Loading…") + "</div>"; return; }
+    if (S.verseFailed) { st.innerHTML = '<div class="verseless">Couldn\'t load this verse. Check the connection.</div>'; return; }
+    var h = '<div class="name sn">' + pad3(c.surah) + '</div><div class="cite">' + esc(c.surahName) + " · " + c.surah + ":" + c.ayah + "</div>", ar = c.arab, w = "";
+    if (ar.mode === "qcf") {
+      ar.words.forEach(function (x) { w += '<span class="qw" style="font-family:\'' + x.family + "',serif\">" + esc(x.g) + "</span>"; });
+      h += '<div class="arab"><div class="qcf' + (night && ar.colour ? " flip" : "") + '" style="font-size:' + c.fs + "px;color:" + (ar.colour ? "#000" : "var(--ink)") + '">' + w + "</div></div>";
+    } else {
+      ar.words.forEach(function (wd) { w += '<span class="w">' + wd.map(function (r) { return r.r ? '<span class="t-' + r.r + '">' + esc(r.t) + "</span>" : esc(r.t); }).join("") + "</span> "; });
+      h += '<div class="arab"><div class="tj" style="font-size:' + c.fs + 'px">' + w + "</div></div>";
+    }
+    if (c.translit) h += '<div class="tl">' + esc(c.translit) + "</div>";
+    if (c.translation) h += '<div class="tr" style="' + (c.rtl ? "direction:rtl" : "") + '">' + esc(c.translation) + "</div>" + (c.translator ? '<div class="by">' + esc(c.translator) + "</div>" : "");
+    st.innerHTML = h;
+    // a long verse must not push the translation off the screen: shrink the Arabic until the block fits
+    var box = st.querySelector(".arab > div"), fs = c.fs, guard = 0;
+    while (box && box.offsetHeight > 500 && fs > 30 && guard++ < 12) { fs = Math.round(fs * 0.9); box.style.fontSize = fs + "px"; }
+  }
+  setInterval(function () { if (S.screen === "listen") { var p = $("lprog"); if (p) p.style.width = (P.progress * 100).toFixed(1) + "%"; } }, 100);
+  function updatePlay() { var b = $("lplay"); if (b) b.innerHTML = P.playing ? IC.pause : IC.play; }
+
+  // ---------- screens
+  var lastScreen = null;
+  function renderScreen() {
+    var sc = S.screen; applyTheme();
+    if (sc === "listen") { GQ.stage.start(); showBar(); renderVerse(); updatePlay(); setFocus($("lplay"), true); lastScreen = sc; return; }
+    GQ.stage.stop(); clearTimeout(barTimer);
+    renderRail();
+    if (sc === "home") renderHome(); else if (sc === "surahs") renderSurahs(); else renderSettings();
+    // focus the first thing on the page (coming back from Listen, the place that was left)
+    var pf = qa(page, ".f.first")[0] || qa(page, ".f")[0]; setFocus(pf, true);
+    lastScreen = sc;
+  }
+
+  GQ.on(function (kind) {
+    if (kind === "screen") renderScreen();
+    else if (kind === "theme") { applyTheme(); if (S.screen === "listen") renderVerse(); }
+    else if (kind === "verse") { if (S.screen === "listen") renderVerse(); }
+    else if (kind === "play") updatePlay();
+    else if (kind === "settings") { if (S.screen === "settings" && $("opts")) { /* each row re-renders itself */ } }
+    else if (kind === "lists" || kind === "account") { if (S.screen === "settings" && $("opts") && !modal.classList.contains("on")) keepRender(renderOpts); }
+    else if (kind === "toast") { toastEl.textContent = S.toast || ""; toastEl.className = "toast" + (S.toast ? " on" : ""); }
+  });
+
+  // ---------- the remote
+  var KEY = { 37: "left", 38: "up", 39: "right", 40: "down", 13: "enter" };
+  function isBack(k) { return k === 461 || k === 8 || k === 27 || k === 10009; }
+  document.addEventListener("keydown", function (e) {
+    var k = e.keyCode, dir = KEY[k];
+    // the media keys
+    if (k === 415 || k === 19 || k === 179 || k === 85) { S.toggle(); if (S.screen === "listen") showBar(); e.preventDefault(); return; }
+    if (k === 413) { S.pause(); e.preventDefault(); return; }
+    if (k === 417 || k === 228) { S.step(1); e.preventDefault(); return; }
+    if (k === 412 || k === 227) { S.step(-1); e.preventDefault(); return; }
+    if (isBack(k)) {
+      e.preventDefault();
+      if (modal.classList.contains("on")) { closeModal(); return; }
+      if (S.screen === "listen") { S.closeListen(); return; }
+      if (S.screen !== "home") { S.setScreen("home"); return; }
+      try { if (window.webOS && window.webOS.platformBack) { window.webOS.platformBack(); return; } } catch (x) {}
+      window.close(); return;
+    }
+    if (S.screen === "listen" && !modal.classList.contains("on")) {
+      if (barHidden && (dir === "left" || dir === "right")) { S.step(dir === "right" ? 1 : -1); e.preventDefault(); return; }
+      if (barHidden) { showBar(); e.preventDefault(); return; }
+      showBar();
+    }
+    if (dir === "enter" || k === 32) { activate(); e.preventDefault(); return; }
+    if (dir) { move(dir); e.preventDefault(); }
+  });
+
+  // the Magic Remote's pointer
+  function up(e) { while (e && e !== document.body) { if (e.className && /\bf\b/.test(e.className)) return e; e = e.parentNode; } return null; }
+  document.addEventListener("mouseover", function (ev) { var t = up(ev.target); if (t && t !== focusEl && visible(t)) { if (S.screen === "listen") showBar(); setFocus(t, true); } });
+  document.addEventListener("click", function (ev) { var t = up(ev.target); if (t) { setFocus(t, true); activate(); } });
+  document.addEventListener("mousemove", function () { if (S.screen === "listen") showBar(); });
+  document.addEventListener("wheel", function (ev) {
+    var sc = null, e = ev.target; while (e && e !== document.body) { if (e.className && /\bsc\b/.test(e.className)) { sc = e; break; } e = e.parentNode; }
+    if (sc) sc.scrollTop += ev.deltaY / scale;
+  });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) S.pause(); });
+
+  // ---------- go
+  buildListen();
+  S.start();
+  renderScreen();
+  focusFirst();
+})();

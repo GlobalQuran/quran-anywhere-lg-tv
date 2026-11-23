@@ -1,0 +1,9 @@
+CLAUDE.md
+TODO.md
+rules
+graphify-out/
+.claude
+.DS_Store
+*.ipk
+node_modules/
+dist/

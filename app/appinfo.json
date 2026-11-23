@@ -1,0 +1,17 @@
+{
+  "id": "com.globalquran.lgtv",
+  "version": "1.0.0",
+  "vendor": "Noora Labs Ltd",
+  "type": "web",
+  "main": "index.html",
+  "title": "Global Quran",
+  "icon": "icon80.png",
+  "largeIcon": "icon130.png",
+  "bgImage": "bg1920.png",
+  "splashBackground": "splash1920.png",
+  "bgColor": "#131b1c",
+  "iconColor": "#131b1c",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}
