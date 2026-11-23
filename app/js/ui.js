@@ -12,7 +12,7 @@
   var IC = {
     home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>',
     list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
-    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
     play: '<svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
     pause: '<svg viewBox="0 0 24 24" style="fill:currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
     prev: '<svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M17 5v14L7 12z"/><rect x="5" y="5" width="2.4" height="14"/></svg>',
@@ -202,9 +202,7 @@
     var rerender = function () { keepRender(renderOpts); };
     if (cat === 0) {
       add(row("Arabic font", S.font === "mushaf" ? "Madani Mushaf" : "Amiri Quran", function () { S.pickFont(S.font === "mushaf" ? "amiri" : "mushaf"); rerender(); }, { sub: "The Madani Mushaf is the printed page's own lettering" }));
-      add(row("Tajweed colours", onOff(S.tajweed), function () { S.pickTajweed(!S.tajweed); rerender(); }));
       add(row("Transliteration", onOff(S.translit), function () { S.pickTranslit(!S.translit); rerender(); }));
-      if (S.font === "mushaf" && S.tajweed && S.content && S.content.arab.mode === "tj") note("This TV draws colour fonts in one colour, so the Arabic is shown in Amiri Quran with the tajweed colours.");
     } else if (cat === 1) {
       add(row("No translation", "", function () { S.pickTranslation(""); rerender(); }, { mark: !S.tr }));
       if (!S.trs.length) add(mk("div", "loading", S.listsLoaded ? "No translations could be loaded." : "Loading translations…"));
@@ -266,25 +264,47 @@
     btn("lnext", IC.next, "", function () { S.step(1); }, "Next verse");
   }
   function showBar() { var b = $("lbar"); barHidden = false; b.className = "lbar"; clearTimeout(barTimer); barTimer = setTimeout(function () { if (S.screen === "listen" && !modal.classList.contains("on")) { barHidden = true; b.className = "lbar hide"; } }, 5000); }
+  /** The Arabic and the translation share one box under the surah name. Whatever the verse's length, the Arabic is shrunk (then the translation) until both fit, so the translation never sits on the Arabic and nothing is cut off. */
+  /** The Arabic matters most: the translation gives way first (down to minTr), then the Arabic (down to minAr). */
+  function fitLoop(body, ar, tr, limit, minAr, minTr) {
+    var fs = parseFloat(ar && ar.style.fontSize) || 0, tf = tr ? (parseFloat(tr.style.fontSize) || 40) : 0, guard = 0;
+    while (body.offsetHeight > limit && guard++ < 120) {
+      if (tr && tf > minTr) { tf -= 1; tr.style.fontSize = tf + "px"; }
+      else if (ar && fs > minAr) { fs = Math.max(minAr, Math.round(fs * 0.97)); ar.style.fontSize = fs + "px"; }
+      else break;
+    }
+    return body.offsetHeight <= limit;
+  }
+  function fitBody() {
+    var st = $("lstage"), body = st && st.querySelector(".lcontent"); if (!body) return;
+    var ar = body.querySelector(".arabic"), tr = body.querySelector(".tr");
+    // start again from the verse's own sizes (this runs again when a font arrives)
+    st.className = st.className.replace(/\s*\btight\b/g, "");
+    if (ar) ar.style.fontSize = ar.getAttribute("data-fs") + "px"; if (tr) tr.style.fontSize = "";
+    if (fitLoop(body, ar, tr, 720, 40, 30)) return;
+    // the longest verses (2:282): a smaller heading, tighter lines and a taller box
+    st.className += " tight";
+    if (ar) ar.style.fontSize = ar.getAttribute("data-fs") + "px"; if (tr) tr.style.fontSize = "";
+    fitLoop(body, ar, tr, 820, 34, 25);
+  }
   function renderVerse() {
-    var st = $("lstage"); if (!st) return; var c = S.content, night = S.nightNow();
+    var st = $("lstage"); if (!st) return; var c = S.content;
     st.className = "lstage" + (S.shown ? "" : " fade");
-    if (!c) { st.innerHTML = '<div class="verseless">' + (S.verseFailed ? "Couldn't load this verse. Check the connection." : "Loading…") + "</div>"; return; }
-    if (S.verseFailed) { st.innerHTML = '<div class="verseless">Couldn\'t load this verse. Check the connection.</div>'; return; }
-    var h = '<div class="name sn">' + pad3(c.surah) + '</div><div class="cite">' + esc(c.surahName) + " · " + c.surah + ":" + c.ayah + "</div>", ar = c.arab, w = "";
+    if (!c || S.verseFailed) { st.innerHTML = '<div class="verseless">' + (S.verseFailed ? "Couldn't load this verse. Check the connection." : "Loading…") + "</div>"; return; }
+    var h = '<div class="head"><div class="name sn">' + pad3(c.surah) + '</div><div class="cite">' + esc(c.surahName) + " · " + c.surah + ":" + c.ayah + "</div></div>", ar = c.arab, w = "";
+    h += '<div class="lbody"><div class="lcontent">';
     if (ar.mode === "qcf") {
       ar.words.forEach(function (x) { w += '<span class="qw" style="font-family:\'' + x.family + "',serif\">" + esc(x.g) + "</span>"; });
-      h += '<div class="arab"><div class="qcf' + (night && ar.colour ? " flip" : "") + '" style="font-size:' + c.fs + "px;color:" + (ar.colour ? "#000" : "var(--ink)") + '">' + w + "</div></div>";
-    } else {
-      ar.words.forEach(function (wd) { w += '<span class="w">' + wd.map(function (r) { return r.r ? '<span class="t-' + r.r + '">' + esc(r.t) + "</span>" : esc(r.t); }).join("") + "</span> "; });
-      h += '<div class="arab"><div class="tj" style="font-size:' + c.fs + 'px">' + w + "</div></div>";
-    }
+      h += '<div class="arabic qcf" data-fs="' + c.fs + '" style="font-size:' + c.fs + 'px">' + w + "</div>";
+    } else h += '<div class="arabic plain" data-fs="' + c.fs + '" style="font-size:' + c.fs + 'px">' + esc(ar.text) + "</div>";
     if (c.translit) h += '<div class="tl">' + esc(c.translit) + "</div>";
     if (c.translation) h += '<div class="tr" style="' + (c.rtl ? "direction:rtl" : "") + '">' + esc(c.translation) + "</div>" + (c.translator ? '<div class="by">' + esc(c.translator) + "</div>" : "");
+    h += "</div></div>";
     st.innerHTML = h;
-    // a long verse must not push the translation off the screen: shrink the Arabic until the block fits
-    var box = st.querySelector(".arab > div"), fs = c.fs, guard = 0;
-    while (box && box.offsetHeight > 500 && fs > 30 && guard++ < 12) { fs = Math.round(fs * 0.9); box.style.fontSize = fs + "px"; }
+    // fit now, and again once every font has arrived (a late font changes the line heights)
+    fitBody();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBody);
+    setTimeout(fitBody, 400);
   }
   setInterval(function () { if (S.screen === "listen") { var p = $("lprog"); if (p) p.style.width = (P.progress * 100).toFixed(1) + "%"; } }, 100);
   function updatePlay() { var b = $("lplay"); if (b) b.innerHTML = P.playing ? IC.pause : IC.play; }
@@ -355,4 +375,16 @@
   S.start();
   renderScreen();
   focusFirst();
+
+  // launch parameters (to open a given verse for a check): ?s=2&a=282&screen=listen&play=1 in a browser, or `ares-launch --params "{'s':2,'a':282}"` on the TV. They are not saved.
+  (function () {
+    var q = {};
+    try { location.search.replace(/^\?/, "").split("&").forEach(function (p) { var kv = p.split("="); if (kv[0]) q[kv[0]] = decodeURIComponent(kv[1] || ""); }); } catch (e) {}
+    try { var lp = window.PalmSystem && window.PalmSystem.launchParams; if (lp) { var o = typeof lp === "string" ? JSON.parse(lp) : lp; Object.keys(o).forEach(function (k) { q[k] = String(o[k]); }); } } catch (e) {}
+    var n = parseInt(q.s, 10), v = parseInt(q.a, 10);
+    if (n >= 1 && n <= 114) {
+      var go = function () { if (q.screen === "listen" || q.play) { S.listen(n, v || 1); if (q.play !== "1") S.pause(); } };
+      setTimeout(go, 300);
+    }
+  })();
 })();

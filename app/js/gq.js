@@ -87,62 +87,22 @@
     }
   };
 
-  // ---------- mushaf fonts: one glyph per word in its page's font. v4 = colour (COLRv0, tajweed baked in), v2 = plain.
-  var fontP = {}, colourP = null;
+  // ---------- mushaf fonts: one glyph per word in its page's font (the plain v2 fonts; no tajweed colours on the TV)
+  var fontP = {};
   var Fonts = GQ.Fonts = {
-    family: function (page, colour) { return (colour ? "QCF4_p" : "QCF2_p") + page; },
-    ensure: function (page, colour) {
-      var k = (colour ? "v4-p" : "v2-p") + page;
+    family: function (page) { return "QCF2_p" + page; },
+    /** Loads a page's plain font (v2). The colour (tajweed) fonts are not used on the TV: webOS draws colour fonts unreliably, with words missing. */
+    ensure: function (page) {
+      var k = "v2-p" + page;
       if (fontP[k]) return fontP[k];
       fontP[k] = new Promise(function (ok) {
         if (typeof FontFace !== "function") { ok(false); return; }
-        var f = new FontFace(Fonts.family(page, colour), "url(" + C.CDN + "/fonts/qcf/" + k + ".woff2) format('woff2')");
+        var f = new FontFace(Fonts.family(page), "url(" + C.CDN + "/fonts/qcf/" + k + ".woff2) format('woff2')");
         f.load().then(function () { document.fonts.add(f); ok(true); }, function () { delete fontP[k]; ok(false); });
       });
       return fontP[k];
-    },
-    /** Does this TV's browser draw colour (COLR) fonts? Older webOS engines draw them in one colour; then the app uses Amiri Quran with the tajweed colours instead. Tested once with a real glyph. */
-    colourOk: function () {
-      if (colourP) return colourP;
-      colourP = Promise.all([Api.qcf(1), Fonts.ensure(1, true)]).then(function (r) {
-        if (!r[1]) return false;
-        var words = r[0][0] || [], cv = document.createElement("canvas"); cv.width = 160; cv.height = 160;
-        var cx = cv.getContext("2d"); if (!cx) return false;
-        for (var i = 0; i < words.length; i++) {
-          cx.clearRect(0, 0, 160, 160); cx.font = "110px " + Fonts.family(1, true); cx.fillStyle = "#000"; cx.textBaseline = "middle"; cx.fillText(words[i].g, 8, 80);
-          var d = cx.getImageData(0, 0, 160, 160).data;
-          for (var p = 0; p < d.length; p += 4) { if (d[p + 3] > 200 && (Math.abs(d[p] - d[p + 1]) > 50 || Math.abs(d[p + 1] - d[p + 2]) > 50)) return true; }
-        }
-        return false;
-      }).catch(function () { return false; });
-      return colourP;
     }
   };
-
-  /** The API's tajweed markup, "[h:1[ٱ]", as coloured runs, one list per word. */
-  function tajweedWords(markup, colour) {
-    var runs = [], cur = "", rule = null, stack = [], i = 0;
-    function flush() { if (cur) { runs.push({ t: cur, r: colour ? rule : null }); cur = ""; } }
-    while (i < markup.length) {
-      var ch = markup.charAt(i);
-      if (ch === "[" && i + 1 < markup.length && /[a-z]/.test(markup.charAt(i + 1))) {
-        var j = i + 2;
-        if (j < markup.length && markup.charAt(j) === ":") { j++; while (j < markup.length && /[0-9]/.test(markup.charAt(j))) j++; }
-        if (j < markup.length && markup.charAt(j) === "[") { flush(); stack.push(markup.charAt(i + 1)); rule = markup.charAt(i + 1); i = j + 1; continue; }
-      }
-      if (ch === "]") { flush(); stack.pop(); rule = stack.length ? stack[stack.length - 1] : null; i++; continue; }
-      if (ch === "[") { i++; continue; }
-      cur += ch; i++;
-    }
-    flush();
-    var KEY = { h: "h", s: "h", l: "h", n: "n", p: "p", m: "m", o: "o", q: "q", c: "c", f: "c", w: "w", i: "c", a: "w", u: "w", d: "w", b: "w", g: "c" };   // the reader's rule letters, as the seven colours
-    runs.forEach(function (r) { if (r.r) r.r = KEY[r.r] || null; });
-    var words = [[]];
-    runs.forEach(function (r) {
-      r.t.split(" ").forEach(function (p, k) { if (k > 0) words.push([]); if (p) words[words.length - 1].push({ t: p, r: r.r }); });
-    });
-    return words.filter(function (w) { return w.length; });
-  }
 
   // ---------- player: a verse's voices one after the other (the Arabic reciter, then the translation voice)
   var Player = GQ.Player = (function () {
@@ -251,7 +211,7 @@
 
   // ---------- the store
   var S = GQ.Store = {
-    s: 1, a: 1, started: false, theme: "night", tr: "en.sahih", font: "mushaf", tajweed: true, translit: false, bg: "2", reciter: "ar.alafasy", trRec: "auto",
+    s: 1, a: 1, started: false, theme: "night", tr: "en.sahih", font: "mushaf", translit: false, bg: "2", reciter: "ar.alafasy", trRec: "auto",
     trs: [], recs: [], trRecs: [], allRecs: [], listsLoaded: false, screen: "home", content: null, shown: true, verseFailed: false, pulse: 0
   };
   var trOthers = [], token = 0, adopting = false, loaded = false, pushT = 0, showT = 0, toastT = 0;
@@ -265,7 +225,7 @@
     var tr = ls.get("tr", "en.sahih"); S.tr = tr === "none" ? "" : tr;
     trOthers = ls.get("trOthers", "").split(",").filter(Boolean);
     var f = ls.get("font", "mushaf"); if (FONTS.indexOf(f) >= 0) S.font = f;
-    S.tajweed = ls.get("tajweed", "1") === "1"; S.translit = ls.get("tlit", "0") === "1";
+    S.translit = ls.get("tlit", "0") === "1";
     var b = ls.get("lsbg", "2"); if (BGS.indexOf(b) >= 0) S.bg = b;
     var r = ls.get("reciter", "ar.alafasy"); S.reciter = r === "off" ? "" : r;
     var x = ls.get("trrec", "auto"); S.trRec = x === "off" ? "" : x;
@@ -286,7 +246,6 @@
   S.pickTheme = function (v) { S.theme = v; ls.set("theme", v); changed(false); emit("theme"); };
   S.pickTranslation = function (id) { S.tr = id; ls.set("tr", id); changed(); if (Player.playing) S.playNow(); };
   S.pickFont = function (v) { S.font = v; ls.set("font", v); changed(); };
-  S.pickTajweed = function (v) { S.tajweed = v; ls.set("tajweed", v ? "1" : "0"); changed(); };
   S.pickTranslit = function (v) { S.translit = v; ls.set("tlit", v ? "1" : "0"); changed(); };
   S.pickBackground = function (v) { S.bg = v; ls.set("lsbg", v); changed(false); emit("bg"); };
   S.pickReciter = function (id) { S.reciter = id; ls.set("reciter", id || "off"); changed(false); if (Player.playing) S.playNow(); };
@@ -294,14 +253,14 @@
 
   function ownedSet() {
     var list = ([S.tr].filter(Boolean)).concat(trOthers.filter(function (x) { return x !== S.tr; })).join(",");
-    return { theme: S.theme, trs: list, tr: S.tr, reciter: S.reciter || "off", rtr: S.trRec || "off", font: S.font, tajweed: S.tajweed ? "1" : "0", tlit: S.translit ? "1" : "0", lsbg: S.bg };
+    return { theme: S.theme, trs: list, tr: S.tr, reciter: S.reciter || "off", rtr: S.trRec || "off", font: S.font, tlit: S.translit ? "1" : "0", lsbg: S.bg };
   }
   function pos() { return S.s + ":" + S.a; }
   function schedulePush() { if (!Account.signedIn) return; clearTimeout(pushT); pushT = setTimeout(function () { Account.push(ownedSet(), pos()); }, 2000); }
 
   /** The account's document arrived: its settings replace this TV's. With none saved yet, this TV's are saved instead. */
   Account.onRemote = function (doc) {
-    var set = doc.set || {}, owned = ["theme", "trs", "tr", "reciter", "rtr", "font", "tajweed", "tlit", "lsbg"];
+    var set = doc.set || {}, owned = ["theme", "trs", "tr", "reciter", "rtr", "font", "tlit", "lsbg"];
     if (!owned.some(function (k) { return k in set; })) { clearTimeout(pushT); Account.push(ownedSet(), pos()); return; }
     adopting = true;
     function str(k) { return k in set && set[k] !== null && set[k] !== undefined ? String(set[k]) : null; }
@@ -313,7 +272,6 @@
     if ((v = str("reciter")) !== null) S.pickReciter(v === "off" ? "" : v);
     if ((v = str("rtr")) !== null) S.pickTrRec(v === "off" ? "" : v);
     if ((v = str("font"))) S.pickFont(FONTS.indexOf(v) >= 0 ? v : "mushaf");
-    if ((v = str("tajweed")) !== null) S.pickTajweed(v !== "0");
     if ((v = str("tlit")) !== null) S.pickTranslit(v === "1");
     if ((v = str("lsbg"))) S.pickBackground(BGS.indexOf(v) >= 0 ? v : "2");
     if (!S.started) {
@@ -352,30 +310,23 @@
     return pw.then(function (words) {
       if (my !== token) return;
       var mushaf = S.font === "mushaf" && !!words && words.length > 0;
-      var colourWanted = mushaf && S.tajweed;
-      return (colourWanted ? Fonts.colourOk() : Promise.resolve(true)).then(function (colourOk) {
+      var pages = mushaf ? words.map(function (w) { return w.page; }).filter(function (p, k, arr) { return arr.indexOf(p) === k; }) : [];
+      return (mushaf ? Promise.all(pages.map(function (p) { return Fonts.ensure(p); })).then(function (r) { return r.every(Boolean); }) : Promise.resolve(false)).then(function (ok) {
         if (my !== token) return;
-        var pages = mushaf ? words.map(function (w) { return w.page; }).filter(function (p, k, arr) { return arr.indexOf(p) === k; }) : [];
-        var useColour = colourWanted && colourOk;
-        var fontsReady = !mushaf || (colourWanted && !colourOk) ? Promise.resolve(false) : Promise.all(pages.map(function (p) { return Fonts.ensure(p, useColour); })).then(function (r) { return r.every(Boolean); });
-        return fontsReady.then(function (ok) {
+        var qcf = mushaf && ok, ids = [];
+        if (!qcf) ids.push("quran-uthmani");
+        if (S.tr) ids.push(S.tr);
+        return (ids.length ? Api.surahText(surah, ids) : Promise.resolve({})).then(function (text) {
           if (my !== token) return;
-          var qcf = mushaf && ok;
-          var ids = [];
-          if (!qcf) ids.push("quran-uthmani", "quran-tajweed");
-          if (S.tr) ids.push(S.tr);
-          return (ids.length ? Api.surahText(surah, ids) : Promise.resolve({})).then(function (text) {
-            if (my !== token) return;
-            var uth = (text["quran-uthmani"] || [])[i] || "", arab, plain;
-            if (qcf) { arab = { mode: "qcf", words: words.map(function (w) { return { g: w.g, family: Fonts.family(w.page, useColour) }; }), colour: useColour }; plain = words.filter(function (w) { return !w.end; }).map(function (w) { return w.u; }).join(" "); }
-            else { var tjv = (text["quran-tajweed"] || [])[i] || uth; arab = { mode: "tj", words: tajweedWords(S.tajweed ? tjv : uth, S.tajweed) }; plain = uth; }
-            var tl = S.translit && words ? words.filter(function (w) { return !w.end; }).map(function (w) { return w.tl; }).join(" ").trim() : "";
-            var info = S.translationInfo(), n = plain.length;
-            var fs = n <= 40 ? 132 : n <= 90 ? 108 : n <= 160 ? 84 : n <= 260 ? 66 : n <= 400 ? 54 : n <= 600 ? 44 : 36;
-            S.content = { surah: surah, ayah: ayah, surahName: m.en, arab: arab, translit: tl, translation: S.tr ? ((text[S.tr] || [])[i] || "") : "", rtl: !!RTL[info ? info.lang : ""], translator: info ? info.name : "", fs: fs, key: surah + ":" + ayah };
-            S.pulse = Date.now(); S.shown = true; emit("verse");
-          }, function () { if (my === token) { S.verseFailed = true; S.shown = true; emit("verse"); } });
-        });
+          var uth = (text["quran-uthmani"] || [])[i] || "", arab, plain;
+          if (qcf) { arab = { mode: "qcf", words: words.map(function (w) { return { g: w.g, family: Fonts.family(w.page) }; }) }; plain = words.filter(function (w) { return !w.end; }).map(function (w) { return w.u; }).join(" "); }
+          else { arab = { mode: "plain", text: uth }; plain = uth; }
+          var tl = S.translit && words ? words.filter(function (w) { return !w.end; }).map(function (w) { return w.tl; }).join(" ").trim() : "";
+          var info = S.translationInfo(), n = plain.length;
+          var fs = n <= 40 ? 120 : n <= 90 ? 100 : n <= 160 ? 80 : n <= 260 ? 64 : n <= 400 ? 52 : n <= 600 ? 44 : 38;
+          S.content = { surah: surah, ayah: ayah, surahName: m.en, arab: arab, translit: tl, translation: S.tr ? ((text[S.tr] || [])[i] || "") : "", rtl: !!RTL[info ? info.lang : ""], translator: info ? info.name : "", fs: fs, key: surah + ":" + ayah };
+          S.pulse = Date.now(); S.shown = true; emit("verse");
+        }, function () { if (my === token) { S.verseFailed = true; S.shown = true; emit("verse"); } });
       });
     });
   };

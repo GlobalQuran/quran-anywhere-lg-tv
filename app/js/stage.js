@@ -1,4 +1,4 @@
-/* The light behind the verse in Listen: Ripples (default), Night sky, Aurora. Drawn on a 960 x 540 canvas that the page scales to the screen. Only runs while Listen is open. Rings and shapes use only 8, 16 or 32-fold counts (never six-pointed figures). */
+/* The light behind the verse in Listen: Ripples (default), Night sky, Aurora. Drawn in 960 x 540 units on a 1280 x 720 canvas that the page scales to the screen. Only runs while Listen is open. Rings and shapes use only 8, 16 or 32-fold counts (never six-pointed figures). */
 (function () {
   "use strict";
   var GQ = window.GQ, cv = document.getElementById("stage"), cx = cv.getContext("2d"), W = 960, H = 540;
@@ -74,7 +74,7 @@
     if (!running) return;
     var dt = Math.min(64, last ? now - last : 16); last = now;
     var night = document.getElementById("tv").className.indexOf("night") >= 0;
-    cx.clearRect(0, 0, W, H);
+    cx.setTransform(1280 / W, 0, 0, 1280 / W, 0, 0); cx.clearRect(0, 0, W, H);
     var bg = GQ.Store.bg;
     if (bg === "3") sky(now, dt, night); else if (bg === "4") aurora(now, dt, night); else ripples(now, dt, night);
     requestAnimationFrame(frame);
