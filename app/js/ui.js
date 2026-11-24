@@ -355,7 +355,11 @@
     if (isBack(k)) {
       e.preventDefault();
       if (modal.classList.contains("on")) { closeModal(); return; }
-      if (S.screen === "listen") { S.closeListen(); return; }
+      if (S.screen === "listen") {
+        // Back hides the player first; Back again (player already hidden) leaves Listen
+        if (!barHidden) { clearTimeout(barTimer); barHidden = true; $("lbar").className = "lbar hide"; return; }
+        S.closeListen(); return;
+      }
       if (S.screen !== "home") { S.setScreen("home"); return; }
       try { if (window.webOS && window.webOS.platformBack) { window.webOS.platformBack(); return; } } catch (x) {}
       window.close(); return;
