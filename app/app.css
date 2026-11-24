@@ -119,7 +119,7 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 1
 .lstage.fade { opacity: 0; }
 .lstage .head { position: absolute; left: 0; right: 0; top: 44px; height: 170px; }
 .lstage .name { font-size: 64px; line-height: 1.7; color: var(--goldt); height: 108px; margin: 0; }
-.lstage .cite { font-size: 28px; letter-spacing: .18em; color: var(--goldt); margin: 8px 0 0; text-transform: uppercase; }
+.lstage .cite { font-size: 220px; letter-spacing: .18em; color: var(--goldt); margin: 20px 0 0; text-transform: uppercase; }
 /* the body box: the Arabic and the translation share it, centred, and are fitted into its height by the script */
 .lstage .lbody { position: absolute; left: 140px; right: 140px; top: 220px; height: 700px; display: flex; flex-direction: column; justify-content: center; }
 .lstage .lcontent { width: 100%; }
