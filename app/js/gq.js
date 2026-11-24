@@ -319,11 +319,11 @@
         return (ids.length ? Api.surahText(surah, ids) : Promise.resolve({})).then(function (text) {
           if (my !== token) return;
           var uth = (text["quran-uthmani"] || [])[i] || "", arab, plain;
-          if (qcf) { arab = { mode: "qcf", words: words.map(function (w) { return { g: w.g, family: Fonts.family(w.page) }; }) }; plain = words.filter(function (w) { return !w.end; }).map(function (w) { return w.u; }).join(" "); }
+          if (qcf) { arab = { mode: "qcf", words: words.map(function (w) { return { g: w.g, family: Fonts.family(w.page), end: !!w.end }; }) }; plain = words.filter(function (w) { return !w.end; }).map(function (w) { return w.u; }).join(" "); }
           else { arab = { mode: "plain", text: uth }; plain = uth; }
           var tl = S.translit && words ? words.filter(function (w) { return !w.end; }).map(function (w) { return w.tl; }).join(" ").trim() : "";
           var info = S.translationInfo(), n = plain.length;
-          var fs = n <= 40 ? 120 : n <= 90 ? 100 : n <= 160 ? 80 : n <= 260 ? 64 : n <= 400 ? 52 : n <= 600 ? 44 : 38;
+          var fs = qcf ? (n <= 160 ? 72 : n <= 260 ? 64 : n <= 400 ? 52 : n <= 600 ? 44 : 38) : (n <= 40 ? 120 : n <= 90 ? 100 : n <= 160 ? 80 : n <= 260 ? 64 : n <= 400 ? 52 : n <= 600 ? 44 : 38); // Mushaf words are capped: webOS cannot paint very large ones
           S.content = { surah: surah, ayah: ayah, surahName: m.en, arab: arab, translit: tl, translation: S.tr ? ((text[S.tr] || [])[i] || "") : "", rtl: !!RTL[info ? info.lang : ""], translator: info ? info.name : "", fs: fs, key: surah + ":" + ayah };
           S.pulse = Date.now(); S.shown = true; emit("verse");
         }, function () { if (my === token) { S.verseFailed = true; S.shown = true; emit("verse"); } });

@@ -102,7 +102,7 @@
   // ---------- Home
   var POPULAR = [1, 36, 55, 67, 18, 2, 112, 114];
   function surahCard(n, onfocus) {
-    var m = GQ.surah(n), e = mk("div", "card", '<div class="n">' + n + '</div><div class="nm sn">' + pad3(n) + '</div><div class="en">' + esc(m.en) + " · " + esc(m.me) + "</div>");
+    var m = GQ.surah(n), e = mk("div", "card", '<div class="n">' + n + '</div><div class="nm sn">' + arName(n) + '</div><div class="en">' + esc(m.en) + " · " + esc(m.me) + "</div>");
     return foc(e, function () { S.listen(n); }, onfocus);
   }
   function renderHome() {
@@ -110,7 +110,7 @@
     var m = S.meta(), started = S.started;
     var hero = mk("div", "hero");
     hero.appendChild(mk("div", "small", started ? "Continue listening" : "Welcome"));
-    hero.appendChild(mk("div", "name sn", pad3(S.s)));
+    hero.appendChild(mk("div", "name sn", arName(S.s)));
     hero.appendChild(mk("div", "ref", started ? esc(m.en) + " · " + esc(m.me) + " · verse " + S.a + " of " + m.c : "Listen to the Quran, verse by verse, with its translation"));
     var b1 = foc(mk("div", "btn gold first", IC.play + (started ? "Resume " + S.s + ":" + S.a : "Start listening")), function () { S.resume(); });
     hero.appendChild(b1);
@@ -151,7 +151,7 @@
     var host = $("spanel"); if (!host) return; var m = GQ.surah(n);
     host.innerHTML = "";
     var p = mk("div", "panel");
-    p.appendChild(mk("div", "name sn", pad3(n)));
+    p.appendChild(mk("div", "name sn", arName(n)));
     p.appendChild(mk("div", "en", esc(m.en))); p.appendChild(mk("div", "me", esc(m.me)));
     p.appendChild(mk("div", "facts", '<div class="fact"><b>' + m.c + "</b><span>Verses</span></div>" + '<div class="fact"><b>' + m.j + "</b><span>Juz</span></div>" + '<div class="fact"><b>' + (m.t === "D" ? "Medinan" : "Meccan") + "</b><span>Place</span></div>"));
     p.appendChild(foc(mk("div", "btn gold", IC.play + (n === S.s && S.started ? "Listen from verse " + S.a : "Listen from verse 1")), function () { S.listen(n); }));
@@ -275,26 +275,36 @@
     }
     return body.offsetHeight <= limit;
   }
+  /** webOS (Chromium 53) fails to paint a very wide or very large Mushaf word (parts go missing or repeat lower down), so no word may be wider than ~215 px. */
+  function limitWords(ar) {
+    if (!ar) return; var q = ar.querySelectorAll(".qw"), fs = parseFloat(ar.style.fontSize) || 0, g = 0;
+    function widest() { var m = 0; for (var i = 0; i < q.length; i++) { var w = q[i].getBoundingClientRect().width; if (w > m) m = w; } return m; }
+    while (q.length && fs > 30 && widest() > 215 && g++ < 30) { fs = Math.round(fs * 0.95); ar.style.fontSize = fs + "px"; }
+  }
   function fitBody() {
     var st = $("lstage"), body = st && st.querySelector(".lcontent"); if (!body) return;
     var ar = body.querySelector(".arabic"), tr = body.querySelector(".tr");
     // start again from the verse's own sizes (this runs again when a font arrives)
     st.className = st.className.replace(/\s*\btight\b/g, "");
     if (ar) ar.style.fontSize = ar.getAttribute("data-fs") + "px"; if (tr) tr.style.fontSize = "";
+    limitWords(ar);
     if (fitLoop(body, ar, tr, 720, 40, 30)) return;
     // the longest verses (2:282): a smaller heading, tighter lines and a taller box
     st.className += " tight";
     if (ar) ar.style.fontSize = ar.getAttribute("data-fs") + "px"; if (tr) tr.style.fontSize = "";
+    limitWords(ar);
     fitLoop(body, ar, tr, 820, 34, 25);
   }
+  /** The surah's Arabic name (the calligraphy ligature font draws nothing on the TV's old Chromium, so plain Amiri text is used). */
+  function arName(n) { var m = GQ.surah(n); return esc(((m && m.ar) || "").replace(/^\S+\s+/, "")); }
   function renderVerse() {
     var st = $("lstage"); if (!st) return; var c = S.content;
     st.className = "lstage" + (S.shown ? "" : " fade");
     if (!c || S.verseFailed) { st.innerHTML = '<div class="verseless">' + (S.verseFailed ? "Couldn't load this verse. Check the connection." : "Loading…") + "</div>"; return; }
-    var h = '<div class="head"><div class="name sn">' + pad3(c.surah) + '</div><div class="cite">' + esc(c.surahName) + " · " + c.surah + ":" + c.ayah + "</div></div>", ar = c.arab, w = "";
+    var h = '<div class="head"><div class="name sn">' + arName(c.surah) + '</div><div class="cite">' + esc(c.surahName) + " · " + c.surah + ":" + c.ayah + "</div></div>", ar = c.arab, w = "";
     h += '<div class="lbody"><div class="lcontent">';
     if (ar.mode === "qcf") {
-      ar.words.forEach(function (x) { w += '<span class="qw" style="font-family:\'' + x.family + "',serif\">" + esc(x.g) + "</span>"; });
+      ar.words.forEach(function (x, k) { w += (k ? (x.end ? "\u00a0" : " ") : "") + '<span class="qw" style="font-family:\'' + x.family + "',serif\">" + esc(x.g) + "</span>"; });
       h += '<div class="arabic qcf" data-fs="' + c.fs + '" style="font-size:' + c.fs + 'px">' + w + "</div>";
     } else h += '<div class="arabic plain" data-fs="' + c.fs + '" style="font-size:' + c.fs + 'px">' + esc(ar.text) + "</div>";
     if (c.translit) h += '<div class="tl">' + esc(c.translit) + "</div>";
