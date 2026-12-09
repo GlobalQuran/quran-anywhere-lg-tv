@@ -1,28 +1,64 @@
-# Global Quran for LG TV (webOS)
+# Global Quran for LG TV
 
-Listen to the Quran, verse by verse, with its translation, on an LG TV. A web app (HTML, CSS, JavaScript; no build step) packaged as an `.ipk`.
-Same features as the Apple TV and Android TV apps. The app lives in `app/`.
+**Listen to the Quran on your LG TV, verse by verse.** The Arabic is shown large in the Mushaf lettering, with the translation underneath, on a calm backdrop that moves with the recitation.
 
-## Run it in a browser
+<p align="center"><img src="store/screenshots/2-listen-day.png" alt="Listening to a verse: the Arabic in the Mushaf font with tajweed colours and the translation below" width="880"></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="store/screenshots/1-home-day.png" alt="Home screen"><br><sub><b>Home</b> · resume where you stopped</sub></td>
+<td width="50%" align="center"><img src="store/screenshots/3-surahs-day.png" alt="All 114 surahs"><br><sub><b>Surahs</b> · all 114, one press away</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="store/screenshots/5-listen-night.png" alt="Listening at night"><br><sub><b>Night look</b></sub></td>
+<td align="center"><img src="store/screenshots/4-settings-day.png" alt="Settings"><br><sub><b>Settings</b> · reciter, translation, look</sub></td>
+</tr>
+</table>
+
+## What you get
+
+- 🎧 All 114 surahs, verse by verse, from the reciter you choose
+- 🌍 A translation in your language, with transliteration if you like
+- 🌗 Day and Night looks, with gentle moving backgrounds
+- 📺 Made for the remote: arrows, OK and Back. Play/pause and skip keys work too
+- 🔄 Optional sign-in with a short code (no typing on the TV) so your place and settings follow you across Global Quran apps
+- 🆓 Free, no ads, no tracking
+
+## Get it
+
+**Coming soon to the LG Content Store.** Until then, you can put it on your own TV (see below), or try it in your web browser.
+
+## Try it in your browser
+
 ```bash
-npm start      # http://localhost:8790 (arrow keys, Enter; Esc or Backspace is Back)
+npm start        # then open http://localhost:8790
 ```
-The screen is drawn at 1920 x 1080 and scaled to the window. Sign-in by code needs the login service to allow web-app origins (done on the server for the TV app); try it on the TV.
+
+Use the arrow keys and Enter. Esc or Backspace is Back.
 
 ## Put it on your own LG TV
-1. On the TV install **Developer Mode** (LG Content Store), sign in with an LG developer account and switch **Dev Mode Status** and **Key Server** on. Note the TV's IP address and the passphrase.
-2. On the computer (Node needed):
+
+1. On the TV, install **Developer Mode** from the LG Content Store. Sign in with a free LG developer account and turn on **Dev Mode Status** and **Key Server**. Note the TV's IP address and passphrase.
+2. On your computer (needs [Node.js](https://nodejs.org)):
    ```bash
    npx -y -p @webos-tools/cli ares-setup-device --add tv --info "{'host':'<TV IP>','port':'9922','username':'prisoner'}"
-   npx -y -p @webos-tools/cli ares-novacom --device tv --getkey      # enter the passphrase
+   npx -y -p @webos-tools/cli ares-novacom --device tv --getkey     # type the passphrase shown on the TV
    npm run package && npm run install-tv && npm run launch-tv
    ```
-3. `npm run inspect-tv` opens the TV's web inspector. A Developer Mode session on the TV expires after a while and must be extended in the Developer Mode app.
+   (`prisoner` is the standard username LG uses for every TV in Developer Mode.)
+3. Developer Mode expires after a while: extend it in the Developer Mode app on the TV.
 
-## Remote
-Arrows move, OK presses, Back goes back (Home: leaves). Play/Pause/Stop/FF/Rew keys work. In Listen the buttons fade after 5 s; Left and Right then step through verses. The Magic Remote's pointer works too.
+---
 
-## Notes
-- Works on webOS 4 and up (Chromium 53+): ES2015, flexbox, no async/await.
-- The Madani Mushaf lettering uses colour fonts (COLR). A TV browser that draws them in one colour is detected at run time and the app shows Amiri Quran with the tajweed colours instead.
-- Public repository: the app sends an identification API key (not a secret) to the API only.
+## For developers
+
+- Plain HTML, CSS and JavaScript in `app/`, with no build step. It's packaged as an `.ipk` for webOS.
+- Works on webOS 4 and up (Chromium 53+): ES2015 and flexbox, no async/await.
+- Drawn at 1920 × 1080 and scaled to the screen.
+- The Mushaf lettering uses colour fonts. If a TV draws them in one colour, the app notices and switches to Amiri Quran with tajweed colours.
+- `npm run inspect-tv` opens the TV's web inspector.
+- Text, translations and audio come from the [Global Quran API](https://docs.globalquran.com). The API key in the code only identifies the app; it isn't a secret.
+
+## Part of Quran Anywhere
+
+The Global Quran reader on every screen: [web](https://github.com/GlobalQuran/quran-anywhere) · [Apple TV](https://github.com/GlobalQuran/quran-anywhere-apple-tv) · [Android TV](https://github.com/GlobalQuran/quran-anywhere-android-tv) · **LG TV** · [Apple Vision Pro](https://github.com/GlobalQuran/quran-anywhere-vision-pro) · [Meta Quest](https://github.com/GlobalQuran/quran-anywhere-quest-vr) · [WordPress](https://github.com/GlobalQuran/quran-anywhere-wordpress)
