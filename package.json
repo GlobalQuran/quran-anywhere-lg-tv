@@ -1,12 +1,12 @@
 {
   "name": "quran-anywhere-lg-tv",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Global Quran for LG TV (webOS): a web app, packaged as an .ipk",
   "scripts": {
     "start": "python3 -m http.server 8790 --directory app",
     "package": "npx -y -p @webos-tools/cli ares-package app -o dist",
-    "install-tv": "npx -y -p @webos-tools/cli ares-install --device tv dist/com.globalquran.lgtv_1.0.0_all.ipk",
+    "install-tv": "npx -y -p @webos-tools/cli ares-install --device tv dist/com.globalquran.lgtv_1.1.0_all.ipk",
     "launch-tv": "npx -y -p @webos-tools/cli ares-launch --device tv com.globalquran.lgtv",
     "inspect-tv": "npx -y -p @webos-tools/cli ares-inspect --device tv --app com.globalquran.lgtv --open"
   }

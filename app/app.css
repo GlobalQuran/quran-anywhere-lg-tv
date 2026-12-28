@@ -7,9 +7,9 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 1
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 .tv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bgimg) 0 0 / 100% 100% no-repeat, var(--bgc); }
-.tv.night { --bgimg: url(img/bg-night.png); --bgc: #131b1c; --ink: #efe9d6; --mut: #b9c1bf; --dim: #8d9a98; --gold: #d5b75b; --goldt: #f3d98a; --card: rgba(255,255,255,.07); --cardf: rgba(255,255,255,.16); --line: rgba(255,255,255,.14); --focus: #fff; --chip: rgba(255,255,255,.1);
+.tv.night { --bgimg: url(img/bg-night.png); --bgc: #131b1c; --ink: #efe9d6; --mut: #b9c1bf; --dim: #8d9a98; --gold: #d5b75b; --goldt: #f3d98a; --card: rgba(255,255,255,.07); --cardf: rgba(255,255,255,.16); --line: rgba(255,255,255,.14); --focus: #fff; --chip: rgba(255,255,255,.1); --track: rgba(213,183,91,.26); --disc: #d5b75b; --ondisc: #1a1608; --xn: #efe9d6; --xni: #1a2526;
   --tj-n: #e6c84a; --tj-o: #ff5c5c; --tj-q: #5cc0ff; --tj-g: #4cdc5c; --tj-h: #8c9896; --tj-w: #8c8cff; --tj-p: #ffa04a; --tj-m: #ff4a4a; }
-.tv.day { --bgimg: url(img/bg-day.png); --bgc: #e9e7dc; --ink: #1b2425; --mut: #4c4c4c; --dim: #6d7473; --gold: #a58a3a; --goldt: #86691a; --card: rgba(255,255,255,.7); --cardf: #fff; --line: rgba(40,50,50,.14); --focus: #1b2425; --chip: rgba(40,50,50,.08);
+.tv.day { --bgimg: url(img/bg-day.png); --bgc: #e9e7dc; --ink: #1b2425; --mut: #4c4c4c; --dim: #6d7473; --gold: #a58a3a; --goldt: #86691a; --card: rgba(255,255,255,.7); --cardf: #fff; --line: rgba(40,50,50,.14); --focus: #1b2425; --chip: rgba(40,50,50,.08); --track: rgba(165,138,58,.28); --disc: #8f7527; --ondisc: #fff; --xn: #1b2425; --xni: #f3f1e8;
   --tj-n: #c0a000; --tj-o: #d03030; --tj-q: #20a0ff; --tj-g: #00b000; --tj-h: #9aa3a0; --tj-w: #4040e0; --tj-p: #ff8000; --tj-m: #c00000; }
 /* Listen follows the theme but on a deeper stage at night */
 .tv.night.in-listen { --bgimg: url(img/bg-listen.png); --bgc: #03060b; }
@@ -46,7 +46,7 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 1
 .h2 { font-family: Fontin, Georgia, serif; font-weight: 700; font-size: 44px; margin: 56px 0 22px; }
 .sub { font-size: 30px; color: var(--mut); margin: 0; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; height: 96px; padding: 0 44px; border-radius: 48px; font-size: 34px; font-weight: 700; background: var(--card); color: var(--ink); margin-right: 24px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 96px; padding: 0 44px; border-radius: 48px; font-size: 34px; font-weight: 700; background: var(--card); color: var(--ink); margin-right: 24px; vertical-align: top; }
 .btn svg { margin-right: 14px; font-size: 40px; }
 .btn.gold { background: var(--gold); color: #1b1b12; }
 .btn.focus { background: var(--cardf); }
@@ -55,7 +55,11 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 1
 .btn.small-btn { height: 72px; font-size: 28px; padding: 0 34px; }
 
 /* hero */
-.hero { height: 470px; padding-top: 8px; }
+.hero { height: 470px; padding-top: 8px; position: relative; }
+.hring { position: absolute; right: 60px; top: 26px; }
+.hring .lb b { font-size: 80px; line-height: 1.1; color: var(--ink); }
+.hring .lb span { font-size: 25px; line-height: 1.4; color: var(--mut); font-weight: 600; }
+.hring .full .lb b, .hring .full .lb span { color: var(--ondisc); }
 .hero .name { font-size: 100px; line-height: 1.75; color: var(--goldt); margin: 10px 0 0; height: 190px; }
 .hero .ref { font-size: 34px; color: var(--mut); margin: 26px 0 34px; letter-spacing: .06em; }
 .hero .snip { font-size: 40px; color: var(--ink); margin-bottom: 34px; max-width: 1300px; line-height: 1.5; opacity: .9; }
@@ -64,9 +68,28 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 1
 .row { display: flex; flex-wrap: wrap; }
 .card { width: 370px; height: 210px; margin: 0 30px 30px 0; border-radius: 26px; background: var(--card); padding: 24px 26px; position: relative; overflow: hidden; }
 .card.focus { background: var(--cardf); transform: scale(1.04); }
-.card .n { font-size: 24px; color: var(--goldt); font-weight: 700; letter-spacing: .08em; }
-.card .nm { font-size: 44px; line-height: 1.6; color: var(--ink); margin-top: 6px; height: 82px; }
-.card .en { font-size: 26px; color: var(--mut); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .top { display: flex; justify-content: space-between; align-items: center; height: 64px; }
+.card .nm { font-size: 42px; line-height: 1.6; color: var(--ink); white-space: nowrap; }
+.card .en { font-size: 27px; font-weight: 600; margin-top: 24px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .st { font-size: 23px; color: var(--mut); margin-top: 6px; line-height: 1.3; white-space: nowrap; }
+.card .st.on { color: var(--goldt); font-weight: 600; }
+
+/* the ring */
+.ring { position: relative; flex: none; }
+.ring svg { display: block; overflow: visible; }
+.ring circle { fill: none; stroke-linecap: butt; }
+.ring .rg { stroke: var(--gold); }
+.ring .dots { opacity: .7; }
+.ring .tk { stroke: var(--track); }
+.ring .arc { stroke-linecap: round; }
+.ring .fl { stroke: var(--disc); }
+.ring .disc { fill: var(--disc); stroke: none; }
+.ring .lb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-weight: 700; color: var(--goldt); line-height: 1; }
+.ring.full .lb { color: var(--ondisc); }
+.ring .xn { position: absolute; background: var(--xn); color: var(--xni); font-weight: 700; text-align: center; }
+.h2 span, .h1.with span { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 400; font-size: 26px; color: var(--mut); letter-spacing: 0; margin-left: 20px; }
+.h1.with { display: flex; justify-content: space-between; align-items: baseline; }
+.h1.with span { font-weight: 600; margin-right: 42px; }
 .shelf { display: flex; flex-wrap: nowrap; }
 
 /* surahs page */
@@ -74,22 +97,29 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 1
 .split .left { width: 1060px; position: relative; height: 100%; }
 .split .right { flex: 1; padding-left: 30px; }
 .chips { display: flex; margin: 24px 0 30px; }
-.chip { height: 64px; padding: 0 30px; border-radius: 32px; font-size: 28px; font-weight: 600; background: var(--chip); color: var(--mut); display: flex; align-items: center; margin-right: 16px; }
+.chip { height: 64px; padding: 0 26px; border-radius: 32px; font-size: 27px; font-weight: 600; background: var(--chip); color: var(--mut); display: flex; align-items: center; margin-right: 12px; white-space: nowrap; }
 .chip.on { background: var(--gold); color: #1b1b12; }
 .chip.focus { background: var(--cardf); color: var(--ink); }
 .chip.on.focus { background: var(--goldt); color: #1b1b12; }
 .sgrid .card { width: 238px; height: 170px; margin: 0 22px 26px 0; padding: 18px 20px; }
-.sgrid .card .nm { font-size: 38px; line-height: 1.6; height: 64px; }
-.sgrid .card .en { font-size: 22px; }
-.panel { background: var(--card); border-radius: 34px; padding: 46px 44px; height: 860px; margin-top: 14px; }
-.panel .name { font-size: 84px; line-height: 1.7; color: var(--goldt); height: 150px; margin: 4px 0 10px; }
-.panel .en { font-size: 40px; font-weight: 700; margin-top: 8px; }
-.panel .me { font-size: 28px; color: var(--mut); margin: 4px 0 30px; }
-.panel .facts { display: flex; margin-bottom: 40px; }
-.panel .fact { margin-right: 36px; }
+.sgrid .card .top { height: 56px; }
+.sgrid .card .nm { font-size: 34px; }
+.sgrid .card .en { font-size: 23px; margin-top: 12px; }
+.sgrid .card .st { font-size: 20px; margin-top: 4px; }
+.panel { background: var(--card); border-radius: 34px; padding: 34px 38px; height: 930px; margin-top: 0; text-align: center; }
+.panel .big { display: flex; justify-content: center; }
+.panel .big .sn { font-size: 62px; line-height: 1.7; color: var(--goldt); }
+.panel .full .sn { color: var(--ondisc); }
+.panel .en { font-size: 40px; font-weight: 700; margin-top: 16px; }
+.panel .me { font-size: 27px; color: var(--mut); margin: 6px 0 22px; }
+.panel .me.on { color: var(--goldt); font-weight: 600; }
+.panel .facts { display: flex; justify-content: space-between; margin: 0 10px 26px; }
 .panel .fact b { display: block; font-size: 38px; color: var(--ink); }
 .panel .fact span { font-size: 20px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-.panel .btn { display: flex; margin: 0 0 22px 0; }
+.panel .btn { display: flex; margin: 0 0 16px 0; height: 84px; font-size: 30px; padding: 0 20px; white-space: nowrap; }
+.panel .two { display: flex; justify-content: space-between; }
+.panel .two .btn { flex: 1; font-size: 24px; height: 72px; }
+.panel .two .btn + .btn { margin-left: 16px; }
 
 /* settings */
 .cats { width: 520px; }
@@ -147,11 +177,28 @@ html, body { margin: 0; padding: 0; background: #000; overflow: hidden; width: 1
 .cbtn.big.focus { background: var(--goldt); }
 .verseless { font-size: 34px; color: var(--mut); }
 
+/* a surah was finished: over Listen, until the next one starts */
+.done { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: none; z-index: 10; background: var(--bgimg) 0 0 / 100% 100% no-repeat, var(--bgc); }
+.done.on { display: block; }
+.done .waves { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; stroke: var(--gold); stroke-width: 1.6; }
+.done .mid { position: absolute; left: 0; right: 0; top: 0; bottom: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.done .mid .name { font-size: 84px; line-height: 1.6; color: var(--goldt); margin-top: 12px; }
+.done .mid .t { font-size: 56px; font-weight: 700; margin-top: 34px; }
+.done .mid .u { font-size: 30px; color: var(--mut); margin-top: 14px; }
+.done .next { position: absolute; left: 90px; right: 90px; bottom: 64px; height: 128px; padding: 0 34px; border-radius: 28px; background: var(--card); display: flex; align-items: center; }
+.done .next .w { flex: 1; }
+.done .next .ring + .w { margin-left: 24px; }
+.done .next small { display: block; font-size: 23px; color: var(--mut); }
+.done .next b { font-size: 34px; }
+.done .next .btn { height: 80px; font-size: 28px; margin: 0 0 0 22px; }
+
 /* modal (verse picker, error) */
 .modal { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 20; }
 .modal.on { display: flex; }
 .mbox { width: 1360px; max-height: 920px; border-radius: 34px; background: #1d2829; color: #efe9d6; padding: 44px 50px; position: relative; overflow: hidden; --focus: #fff; --card: rgba(255,255,255,.08); --cardf: rgba(255,255,255,.2); --gold: #d5b75b; --goldt: #f3d98a; --mut: #b9c1bf; --ink: #efe9d6; }
 .mbox .h1 { font-size: 52px; }
+.mbox.ask { width: 860px; padding-bottom: 56px; }
+.mbox.ask .note { margin: 14px 0 34px; }
 .vgrid { height: 640px; position: relative; overflow: hidden; margin-top: 20px; }
 .vgrid .row { padding: 8px 0 8px 8px; }
 .vnum { width: 118px; height: 96px; margin: 0 14px 14px 0; border-radius: 20px; background: var(--card); font-size: 34px; font-weight: 700; display: flex; align-items: center; justify-content: center; }

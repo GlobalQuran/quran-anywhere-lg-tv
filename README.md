@@ -21,7 +21,8 @@
 - 🌍 A translation in your language, with transliteration if you like
 - 🌗 Day and Night looks, with gentle moving backgrounds
 - 📺 Made for the remote: arrows, OK and Back. Play/pause and skip keys work too
-- 🔄 Optional sign-in with a short code (no typing on the TV) so your place and settings follow you across Global Quran apps
+- ⭕ A ring on every surah shows how much of it you have listened to, and turns solid gold when you finish it
+- 🔄 Optional sign-in with a short code (no typing on the TV) so your place, progress and settings follow you across Global Quran apps
 - 🆓 Free, no ads, no tracking
 
 ## Get it

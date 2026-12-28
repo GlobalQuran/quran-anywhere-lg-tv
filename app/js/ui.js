@@ -3,7 +3,7 @@
   "use strict";
   var GQ = window.GQ, S = GQ.Store, A = GQ.Account, P = GQ.Player, pad3 = GQ.pad3;
   function $(id) { return document.getElementById(id); }
-  var tv = $("tv"), rail = $("rail"), page = $("page"), listenEl = $("listen"), modal = $("modal"), toastEl = $("toast");
+  var tv = $("tv"), rail = $("rail"), page = $("page"), listenEl = $("listen"), modal = $("modal"), doneEl = $("done"), toastEl = $("toast"), PR = GQ.Progress;
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined && html !== null) e.innerHTML = html; return e; }
   function foc(e, act, onfocus) { e.className += " f"; e.__act = act; e.__focus = onfocus; return e; }
@@ -39,7 +39,7 @@
   // ---------- focus
   var focusEl = null;
   function visible(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
-  function scope() { return modal.classList.contains("on") ? [modal] : S.screen === "listen" ? [$("lbar")] : [rail, page]; }
+  function scope() { return modal.classList.contains("on") ? [modal] : S.done ? [doneEl] : S.screen === "listen" ? [$("lbar")] : [rail, page]; }
   function cands() { var out = []; scope().forEach(function (r) { qa(r, ".f").forEach(function (e) { if (visible(e)) out.push(e); }); }); return out; }
   function ensureVisible(e) {
     var box = e.parentNode; while (box && box !== document.body && !(box.className && /\bsc\b/.test(box.className))) box = box.parentNode;
@@ -63,6 +63,12 @@
     // the rail is a column of its own: up and down stay in it (or in the page), and left from the page lands on the rail's current item
     var inRail = rail.contains(cur);
     if (dir === "up" || dir === "down") all = all.filter(function (x) { return rail.contains(x) === inRail; });
+    // Surahs: Right from the end of a row goes to the panel's main button, and Left from the panel back to its surah (the nearest thing would be a filter)
+    if (S.screen === "surahs" && !inRail && !modal.classList.contains("on")) {
+      var side = $("spanel"), rc = cur.getBoundingClientRect(), beside = all.some(function (x) { var q1 = x.getBoundingClientRect(); return x !== cur && x.parentNode === cur.parentNode && Math.abs(q1.top - rc.top) < 5 && (dir === "right" ? q1.left > rc.left : q1.left < rc.left); });
+      if (!beside && dir === "right" && /\bcard\b/.test(cur.className) && focusKey("p-main")) return;
+      if (!beside && dir === "left" && side && side.contains(cur) && focusKey("s" + panelN)) return;
+    }
     if (dir === "left" && !inRail && S.screen !== "listen" && !modal.classList.contains("on")) {
       var strict = false, rr0 = cur.getBoundingClientRect();
       all.forEach(function (x) { if (!rail.contains(x) && x !== cur) { var q0 = x.getBoundingClientRect(); if (q0.right <= rr0.left + 3 && Math.min(rr0.bottom, q0.bottom) - Math.max(rr0.top, q0.top) > 0.3 * Math.min(rr0.height, q0.height)) strict = true; } });
@@ -99,12 +105,37 @@
   }
   function navigate(k) { S.setScreen(k); }
 
+  // ---------- the ring: dotted while a surah is not started, an arc while it goes, a gold disc when it is finished, and x2 the second time
+  function ring(n, size, label, line) {
+    var c = size / 2, w = line || size * 0.075, r = c - w / 2 - 0.5, full = PR.full(n), going = PR.going(n), L = 2 * Math.PI * r, k = PR.round(n), b = Math.round(Math.min(size * 0.42, 72)), h;
+    function circle(cls, rad, width, more) { return '<circle class="' + cls + '" cx="' + c + '" cy="' + c + '" r="' + rad.toFixed(1) + '" stroke-width="' + width.toFixed(1) + '"' + (more || "") + "></circle>"; }
+    if (!full && !going) h = circle("rg", r, Math.min(size * 0.03, 4)) + circle("rg dots", r - Math.min(size * 0.09, 14), Math.min(size * 0.025, 3), ' stroke-dasharray="' + Math.min(size * 0.04, 6).toFixed(1) + " " + Math.min(size * 0.06, 9).toFixed(1) + '"');
+    else {
+      h = circle("tk", r, w);
+      if (full) h += circle("fl", r, w) + circle("disc", r - w * 0.9, 0);
+      else if (PR.done(n)) h += circle("rg arc", r, w, ' stroke-dasharray="' + (PR.part(n) * L).toFixed(1) + " " + L.toFixed(1) + '" transform="rotate(-90 ' + c + " " + c + ')"');
+    }
+    return '<div class="ring' + (full ? " full" : "") + '" aria-hidden="true" style="width:' + size + "px;height:" + size + 'px"><svg style="width:' + size + "px;height:" + size + 'px" viewBox="0 0 ' + size + " " + size + '">' + h + "</svg>" +
+      '<div class="lb" style="font-size:' + (size * 0.3).toFixed(1) + 'px">' + label + "</div>" +
+      (k > 1 ? '<div class="xn" style="height:' + b + "px;min-width:" + b + "px;line-height:" + b + "px;font-size:" + Math.round(b * 0.62) + "px;border-radius:" + b + "px;padding:0 " + Math.round(b * 0.2) + "px;right:" + -Math.round(b * 0.28) + "px;bottom:" + -Math.round(b * 0.19) + 'px">×' + k + "</div>" : "") + "</div>";
+  }
+  function verses(n) { return n + (n === 1 ? " verse" : " verses"); }
+  function named(e, key, label) { e.__key = key; if (label) { e.setAttribute("role", "button"); e.setAttribute("aria-label", label); } return e; }
+
   // ---------- Home
   var POPULAR = [1, 36, 55, 67, 18, 2, 112, 114];
-  function surahCard(n, onfocus) {
-    var m = GQ.surah(n), e = mk("div", "card", '<div class="n">' + n + '</div><div class="nm sn">' + arName(n) + '</div><div class="en">' + esc(m.en) + " · " + esc(m.me) + "</div>");
-    return foc(e, function () { S.listen(n); }, onfocus);
+  function surahCard(n, onfocus, key) {
+    var m = GQ.surah(n), line = PR.line(n), e = mk("div", "card", '<div class="top">' + ring(n, key === "s" ? 52 : 60, n) + '<div class="nm sn">' + arName(n) + '</div></div><div class="en">' + esc(m.en) + '</div><div class="st' + (line ? " on" : "") + '">' + (line || verses(m.c)) + "</div>");
+    return foc(named(e, (key || "c") + n, m.en + ", surah " + n + ", " + PR.spoken(n)), function () { S.listen(n); }, onfocus);
   }
+  /** The started surahs for Home: the one of the saved place first, then the fullest; made up to eight with the popular ones. */
+  function carryOn() {
+    var l = [], n; for (n = 1; n <= 114; n++) if (PR.going(n)) l.push(n);
+    l.sort(function (a, b) { return (b === S.s) - (a === S.s) || PR.part(b) - PR.part(a) || a - b; });
+    POPULAR.forEach(function (x) { if (l.length < 8 && l.indexOf(x) < 0) l.push(x); });
+    return l.slice(0, 8);
+  }
+  function summary(quran) { return PR.finishedCount() + " of 114 finished" + (quran ? " · " + PR.quranPercent() + "% of the Quran" : ""); }
   function renderHome() {
     page.innerHTML = ""; var sc = mk("div", "scroll sc"), inner = mk("div", "inner"); sc.appendChild(inner); page.appendChild(sc);
     var m = S.meta(), started = S.started;
@@ -112,51 +143,88 @@
     hero.appendChild(mk("div", "small", started ? "Continue listening" : "Welcome"));
     hero.appendChild(mk("div", "name sn", arName(S.s)));
     hero.appendChild(mk("div", "ref", started ? esc(m.en) + " · " + esc(m.me) + " · verse " + S.a + " of " + m.c : "Listen to the Quran, verse by verse, with its translation"));
-    var b1 = foc(mk("div", "btn gold first", IC.play + (started ? "Resume " + S.s + ":" + S.a : "Start listening")), function () { S.resume(); });
+    var b1 = foc(named(mk("div", "btn gold first", IC.play + (started ? "Resume " + S.s + ":" + S.a : "Start listening")), "resume"), function () { S.resume(); });
     hero.appendChild(b1);
-    if (started && S.a > 1) hero.appendChild(foc(mk("div", "btn", "Start " + esc(m.en) + " from verse 1"), function () { S.listen(S.s, 1); }));
+    if (PR.full(S.s)) hero.appendChild(foc(named(mk("div", "btn", "Start again from verse 1"), "again"), function () { S.startAgain(S.s); }));
+    else if (started && S.a > 1) hero.appendChild(foc(named(mk("div", "btn", "Start from verse 1"), "one"), function () { S.listen(S.s, 1); }));
+    var going = PR.going(S.s), full = PR.full(S.s), big = mk("div", "hring");
+    big.innerHTML = ring(S.s, 330, '<b>' + (full ? "✓" : going ? PR.percent(S.s) + "%" : m.c) + "</b><span>" + (full ? "Finished" : going ? verses(PR.left(S.s)) + " left" : "verses") + "</span>", 17);
+    big.setAttribute("role", "img"); big.setAttribute("aria-label", m.en + ", " + PR.spoken(S.s)); hero.appendChild(big);
     inner.appendChild(hero);
-    inner.appendChild(mk("div", "h2", "Popular surahs"));
-    var row = mk("div", "row"); POPULAR.forEach(function (n) { row.appendChild(surahCard(n)); }); inner.appendChild(row);
+    var any = PR.any();
+    inner.appendChild(mk("div", "h2", any ? "Carry on with <span>" + summary(true) + "</span>" : "Popular surahs"));
+    var row = mk("div", "row"); (any ? carryOn() : POPULAR).forEach(function (n) { row.appendChild(surahCard(n, null, "p")); }); inner.appendChild(row);
     inner.appendChild(mk("div", "h2", "All 114 surahs"));
     var all = mk("div", "row"); for (var n = 1; n <= 114; n++) all.appendChild(surahCard(n)); inner.appendChild(all);
   }
 
   // ---------- Surahs
-  var filter = "all";
-  function renderSurahs() {
+  var filter = "all", panelN = 0;
+  var CHIPS = [["all", "All"], ["going", "In progress"], ["full", "Finished"], ["M", "Meccan"], ["D", "Medinan"], ["juz", "By juz"]];
+  function renderSurahs(keep) {
     page.innerHTML = "";
     var left = mk("div", "scroll sc"); left.style.cssText = "right:auto;width:1160px;padding:60px 20px 80px 80px";
     var inner = mk("div", "inner"); left.appendChild(inner);
-    inner.appendChild(mk("div", "h1", "Surahs"));
+    inner.appendChild(mk("div", "h1 with", "Surahs" + (PR.any() ? "<span>" + summary(false) + "</span>" : "")));
     var chips = mk("div", "chips");
-    [["all", "All"], ["M", "Meccan"], ["D", "Medinan"], ["juz", "By juz"]].forEach(function (c) {
-      var e = mk("div", "chip" + (filter === c[0] ? " on" : ""), c[1]); chips.appendChild(foc(e, function () { filter = c[0]; renderSurahs(); focusChip(c[0]); }));
+    CHIPS.forEach(function (c) {
+      var e = mk("div", "chip" + (filter === c[0] ? " on" : ""), c[1]); chips.appendChild(foc(named(e, "chip-" + c[0]), function () { filter = c[0]; renderSurahs(); focusKey("chip-" + c[0]); }));
     });
     inner.appendChild(chips);
     var right = mk("div", ""); right.style.cssText = "position:absolute;left:1180px;top:60px;width:590px"; right.id = "spanel";
-    var list = GQ.surahs.filter(function (s) { return filter === "all" || filter === "juz" || s.t === filter; });
+    var list = GQ.surahs.filter(function (s) { return filter === "all" || filter === "juz" || (filter === "going" ? PR.going(s.n) : filter === "full" ? PR.full(s.n) : s.t === filter); });
     if (filter === "juz") list = list.slice().sort(function (a, b) { return a.j - b.j || a.n - b.n; });
     var grid = mk("div", "row sgrid"), curJ = 0;
     list.forEach(function (s, i) {
       if (filter === "juz" && s.j !== curJ) { curJ = s.j; if (grid.childNodes.length) { inner.appendChild(grid); grid = mk("div", "row sgrid"); } inner.appendChild(mk("div", "lang", "Juz " + s.j)); }
-      var c = surahCard(s.n, function () { panel(s.n); }); if (i === 0) c.className += " first"; grid.appendChild(c);
+      var c = surahCard(s.n, function () { panel(s.n); }, "s"); if (i === 0) c.className += " first"; grid.appendChild(c);
     });
     inner.appendChild(grid);
+    if (!list.length) inner.appendChild(mk("div", "note", filter === "going" ? "No surah is in progress. Listen to a verse to its end and its surah appears here." : "No surah is finished yet. Every verse you listen to fills its ring."));
     page.appendChild(left); page.appendChild(right);
-    panel(list.length ? list[0].n : S.s);
+    panel(keep || (list.length ? list[0].n : S.s));
   }
-  function focusChip(k) { var c = qa(page, ".chip"); var idx = ["all", "M", "D", "juz"].indexOf(k); if (c[idx]) setFocus(c[idx]); }
+  /** Focus by name, so a page can be drawn again under the remote. */
+  function focusKey(k, noScroll) { var c = cands(); for (var i = 0; i < c.length; i++) if (k && c[i].__key === k) { setFocus(c[i], noScroll); return true; } return false; }
+  /** Home or Surahs drawn again where it is: the progress or the place changed while it is open. */
+  function redraw() {
+    if (S.screen !== "home" && S.screen !== "surahs") return;
+    var sc = qa(page, ".sc")[0], top = sc ? sc.scrollTop : 0, k = focusEl && focusEl.__key, inRail = focusEl && rail.contains(focusEl), n = panelN;
+    if (S.screen === "home") renderHome(); else renderSurahs(n);
+    sc = qa(page, ".sc")[0]; if (sc) sc.scrollTop = top;
+    if (modal.classList.contains("on") || inRail) return;
+    if (!focusKey(k, true) && !focusKey("s" + n, true) && !focusKey("p-main", true)) focusFirst();
+  }
   function panel(n) {
-    var host = $("spanel"); if (!host) return; var m = GQ.surah(n);
+    var host = $("spanel"); if (!host) return; var m = GQ.surah(n), full = PR.full(n), going = PR.going(n), from = S.place(n); panelN = n;
     host.innerHTML = "";
     var p = mk("div", "panel");
-    p.appendChild(mk("div", "name sn", arName(n)));
-    p.appendChild(mk("div", "en", esc(m.en))); p.appendChild(mk("div", "me", esc(m.me)));
-    p.appendChild(mk("div", "facts", '<div class="fact"><b>' + m.c + "</b><span>Verses</span></div>" + '<div class="fact"><b>' + m.j + "</b><span>Juz</span></div>" + '<div class="fact"><b>' + (m.t === "D" ? "Medinan" : "Meccan") + "</b><span>Place</span></div>"));
-    p.appendChild(foc(mk("div", "btn gold", IC.play + (n === S.s && S.started ? "Listen from verse " + S.a : "Listen from verse 1")), function () { S.listen(n); }));
-    p.appendChild(foc(mk("div", "btn", "Choose a verse"), function () { openPicker(n); }));
+    p.appendChild(mk("div", "big", ring(n, 270, '<div class="sn">' + arName(n) + "</div>")));
+    p.appendChild(mk("div", "en", esc(m.en))); p.appendChild(mk("div", full || going ? "me on" : "me", full || going ? PR.status(n) : esc(m.me)));
+    function fact(v, l) { return '<div class="fact"><b>' + v + "</b><span>" + l + "</span></div>"; }
+    p.appendChild(mk("div", "facts", fact(m.c, "Verses") + (full || going ? fact(PR.done(n), "Done") + fact(m.j, "Juz") : fact(m.j, "Juz") + fact(m.t === "D" ? "Medinan" : "Meccan", "Place"))));
+    function btn(t, key, act, gold, to) { (to || p).appendChild(foc(named(mk("div", "btn" + (gold ? " gold" : ""), t), key), act)); }
+    if (full) {
+      btn(IC.play + "Start again from verse 1", "p-main", function () { S.startAgain(n); }, true);
+      btn("Just open it", "p-open", function () { S.listen(n); });
+    } else {
+      btn(IC.play + (from > 1 || going ? "Continue from verse " + from : "Listen from verse 1"), "p-main", function () { S.listen(n, from); }, true);
+      if (from > 1) btn("Listen from verse 1", "p-one", function () { S.listen(n, 1); });
+    }
+    btn("Choose a verse", "p-pick", function () { openPicker(n); });
+    var two = mk("div", "two"); p.appendChild(two);
+    if (!full) btn("Mark as finished", "p-mark", function () { PR.markAll(n); S.say(m.en + " is marked as finished"); }, false, two);
+    if (full || going) btn("Reset this surah", "p-reset", function () { askReset(n); }, false, two);
     host.appendChild(p);
+  }
+  function askReset(n) {
+    var m = GQ.surah(n); modalReturn = focusEl; modal.innerHTML = ""; modal.className = "modal on";
+    var box = mk("div", "mbox ask"); box.appendChild(mk("div", "h1", "Reset " + esc(m.en) + "?"));
+    box.appendChild(mk("div", "note", "Its ring starts from empty" + (A.signedIn ? ", here and on your other devices" : "") + ". This cannot be undone."));
+    var r = mk("div", "row"); box.appendChild(r); modal.appendChild(box);
+    var no = foc(mk("div", "btn", "Keep it"), closeModal); r.appendChild(no);
+    r.appendChild(foc(mk("div", "btn", "Reset this surah"), function () { closeModal(); PR.reset(n); S.say(m.en + " was reset"); }));
+    setFocus(no);
   }
 
   // ---------- verse picker (modal)
@@ -226,9 +294,9 @@
   function renderAccount(inner, add, head, note) {
     var f = A.flow;
     if (A.signedIn) {
-      note("Signed in" + (A.email ? " as " + A.email : "") + ". Your settings and your place follow you to your other devices.");
+      note("Signed in" + (A.email ? " as " + A.email : "") + ". Your settings, your place and your progress follow you to your other devices.");
       add(row("Sign out", "", function () { A.signOut(); S.say("Signed out"); }));
-      if (!confirmDelete) add(row("Delete account", "", function () { confirmDelete = true; keepRender(renderOpts); }, { danger: true, sub: "Removes your account, place and synced settings from our servers" }));
+      if (!confirmDelete) add(row("Delete account", "", function () { confirmDelete = true; keepRender(renderOpts); }, { danger: true, sub: "Removes your account, place, progress and synced settings from our servers" }));
       else {
         note("This removes your account and everything saved with it. It cannot be undone.");
         add(row("Yes, delete my account", "", function () { A.deleteAccount().then(function (ok) { confirmDelete = false; S.say(ok ? "Account deleted" : "Could not delete the account"); renderOpts(); }); }, { danger: true }));
@@ -242,7 +310,7 @@
       add(row("Cancel", "", function () { A.cancelSignIn(); }));
       return;
     }
-    note("Signing in is optional: everything works without it. Sign in to keep your settings and place in step with your other devices.");
+    note("Signing in is optional: everything works without it. Sign in to keep your settings, your place and your progress through each surah in step with your other devices.");
     if (f.k === "starting") add(mk("div", "loading", "Getting a code…"));
     else {
       if (f.k === "expired") note("That code ran out. Try again.");
@@ -317,6 +385,20 @@
     setTimeout(fitBody, 400);
   }
   setInterval(function () { if (S.screen === "listen") { var p = $("lprog"); if (p) p.style.width = (P.progress * 100).toFixed(1) + "%"; } }, 100);
+  // ---------- a surah was finished
+  function renderDone() {
+    var d = S.done; doneEl.className = "done" + (d ? " on" : ""); doneEl.innerHTML = "";
+    if (!d) { if (S.screen === "listen" && !modal.classList.contains("on")) { showBar(); setFocus($("lplay"), true); } return; }
+    var m = GQ.surah(d.n), h = '<svg class="waves" viewBox="0 0 1920 1080"><circle cx="960" cy="480" r="330" opacity=".3"/><circle cx="960" cy="480" r="430" opacity=".22"/><circle cx="960" cy="480" r="540" opacity=".15"/><circle cx="960" cy="480" r="660" opacity=".1"/></svg>';
+    h += '<div class="mid">' + ring(d.n, 250, d.n, 18.8) + '<div class="name sn">' + arName(d.n) + '</div><div class="t">' + esc(m.en) + ' finished</div><div class="u">All ' + verses(m.c) + " · " + PR.finishedCount() + " of 114 surahs · " + PR.quranPercent() + "% of the Quran</div></div>";
+    doneEl.innerHTML = h;
+    var bar = mk("div", "next"), x = d.next ? GQ.surah(d.next) : null;
+    bar.innerHTML = x ? ring(d.next, 76, d.next) + '<div class="w"><small>Starts by itself</small><b>' + esc(x.en) + " · " + verses(x.c) + "</b></div>" : '<div class="w"><b>That was the last surah</b></div>';
+    if (x) bar.appendChild(foc(named(mk("div", "btn gold", "Play now"), "d-play"), function () { S.doneNext(); }));
+    bar.appendChild(foc(named(mk("div", "btn", x ? "Stop here" : "Home"), "d-stop"), function () { S.closeListen(); }));
+    doneEl.appendChild(bar);
+    setFocus(qa(doneEl, ".f")[0], true);
+  }
   function updatePlay() { var b = $("lplay"); if (b) b.innerHTML = P.playing ? IC.pause : IC.play; }
 
   // ---------- screens
@@ -327,6 +409,7 @@
     GQ.stage.stop(); clearTimeout(barTimer);
     renderRail();
     if (sc === "home") renderHome(); else if (sc === "surahs") renderSurahs(); else renderSettings();
+    if (sc !== "settings") PR.check();   // what the other devices did
     // focus the first thing on the page (coming back from Listen, the place that was left)
     var pf = qa(page, ".f.first")[0] || qa(page, ".f")[0]; setFocus(pf, true);
     lastScreen = sc;
@@ -337,6 +420,8 @@
     else if (kind === "theme") { applyTheme(); if (S.screen === "listen") renderVerse(); }
     else if (kind === "verse") { if (S.screen === "listen") renderVerse(); }
     else if (kind === "play") updatePlay();
+    else if (kind === "progress" || kind === "place") redraw();
+    else if (kind === "done") renderDone();
     else if (kind === "settings") { if (S.screen === "settings" && $("opts")) { /* each row re-renders itself */ } }
     else if (kind === "lists" || kind === "account") { if (S.screen === "settings" && $("opts") && !modal.classList.contains("on")) keepRender(renderOpts); }
     else if (kind === "toast") { toastEl.textContent = S.toast || ""; toastEl.className = "toast" + (S.toast ? " on" : ""); }
@@ -348,6 +433,10 @@
   document.addEventListener("keydown", function (e) {
     var k = e.keyCode, dir = KEY[k];
     // the media keys
+    if (S.done) {
+      if (k === 413 || isBack(k)) { S.closeListen(); e.preventDefault(); return; }
+      if (k === 415 || k === 179 || k === 85 || k === 417 || k === 228) { S.doneNext(); e.preventDefault(); return; }
+    }
     if (k === 415 || k === 19 || k === 179 || k === 85) { S.toggle(); if (S.screen === "listen") showBar(); e.preventDefault(); return; }
     if (k === 413) { S.pause(); e.preventDefault(); return; }
     if (k === 417 || k === 228) { S.step(1); e.preventDefault(); return; }
@@ -364,7 +453,7 @@
       try { if (window.webOS && window.webOS.platformBack) { window.webOS.platformBack(); return; } } catch (x) {}
       window.close(); return;
     }
-    if (S.screen === "listen" && !modal.classList.contains("on")) {
+    if (S.screen === "listen" && !S.done && !modal.classList.contains("on")) {
       if (barHidden && (dir === "left" || dir === "right")) { S.step(dir === "right" ? 1 : -1); e.preventDefault(); return; }
       if (barHidden) { showBar(); e.preventDefault(); return; }
       showBar();
@@ -382,7 +471,7 @@
     var sc = null, e = ev.target; while (e && e !== document.body) { if (e.className && /\bsc\b/.test(e.className)) { sc = e; break; } e = e.parentNode; }
     if (sc) sc.scrollTop += ev.deltaY / scale;
   });
-  document.addEventListener("visibilitychange", function () { if (document.hidden) S.pause(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) S.pause(); else { PR.check(); S.refresh(); } });
 
   // ---------- go
   buildListen();

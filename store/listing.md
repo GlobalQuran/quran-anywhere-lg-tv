@@ -1,6 +1,6 @@
 # LG Content Store listing: Global Quran (com.globalquran.lgtv)
 
-Package: `dist/com.globalquran.lgtv_1.0.0_all.ipk` (build with `npm run package`). Version 1.0.0. Resolution 1920x1080.
+Package: `dist/com.globalquran.lgtv_1.1.0_all.ipk` (build with `npm run package`). Version 1.1.0. Resolution 1920x1080.
 Screenshots (1920x1080, light first, then dark): `store/screenshots/`. App icons are inside the package (`icon80.png`, `icon130.png`, `bg1920.png`).
 
 **Title:** Global Quran
@@ -13,8 +13,9 @@ Global Quran turns your TV into a calm place to listen to the Quran.
 - Choose any of the 114 surahs and listen verse by verse, with the Arabic (Mushaf font) shown large and the translation underneath.
 - Pick your reciter and your translation (many languages), and optional transliteration.
 - Day and night looks, and three gentle backdrops that follow the recitation.
+- A ring on every surah shows how much of it you have listened to, and turns solid gold when you finish it.
 - Made for the remote: arrows to move, OK to select, Back to hide the player, play/pause and skip keys work.
-- Optional sign-in with a short code (no typing on the TV): your place and settings follow you across the Global Quran apps.
+- Optional sign-in with a short code (no typing on the TV): your place, progress and settings follow you across the Global Quran apps.
 
 Free. No ads. No tracking. Needs an internet connection.
 
